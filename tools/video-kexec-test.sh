@@ -5,7 +5,7 @@
 #
 #   tools/video-kexec-test.sh APK [DTB]
 #
-# Env: HOST (default poubelle), BOOT_REL (default 7.3.4-r24), STAY=1 (do not reboot; run
+# Env: HOST (ssh destination of the tablet, required), BOOT_REL (default 7.3.4-r24), STAY=1 (do not reboot; run
 # `ssh $HOST sudo systemctl reboot` yourself after the stream tests), APPEND (added to the running
 # command line, e.g. systemd.unit=graphical.target; androidboot.* is dropped: the ABL fills the
 # 2048-byte line).
@@ -19,7 +19,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 APK=$1; DTB=${2:-}
 REL=$(basename "$APK" .apk); REL=${REL#linux-samsung-gts7xl-}
 BOOT_REL=${BOOT_REL:-7.3.4-r24}
-H=${HOST:-poubelle}
+H=${HOST:?set HOST to the ssh destination of the tablet}
 OUT=$ROOT/build/video-test-$(date +%H%M%S); mkdir -p "$OUT"
 s() { ssh -o ConnectTimeout=5 "$H" "$@"; }
 r() { ssh -o ConnectTimeout=5 "$H" "sudo -n sh -c $(printf '%q' "$1")"; }
