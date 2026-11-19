@@ -15,6 +15,7 @@
 #   BACKUP     [newest build/backup-pmos-*]  pmOS rootfs backup (host keys, ssh key, boot fs)
 #   KERNEL_APK [newest linux-samsung-gts7xl apk in the pmbootstrap repo]
 #   ZAP        [build/firmware-gpu/a650_zap.mbn]
+#   VENUS      [build/firmware-video/venus.mbn]  video codec, tools/extract-venus.py (r26+)
 #   HEXAGONRPCD_PKG [newest build/omarchy/pkg-r2*/hexagonrpcd-*.pkg.tar.*]  (sensors)
 #   USERNAME   [tarpediem]   PASSWORD_FILE [WORK/credentials/password] (generated, 600)
 #   GTS7XL_WIFI_MAC [unset]  pin the Wi-Fi MAC (NetworkManager conf.d; keeps the DHCP lease)
@@ -28,6 +29,7 @@ ROOTIMG=${ROOTIMG:-$WORK/x/arch/aarch64/omarchy-root.img}
 BACKUP=${BACKUP:-$(ls -d "$root_dir"/build/backup-pmos-* 2>/dev/null | tail -1)}
 KERNEL_APK=${KERNEL_APK:-$(ls -v "${PMB_PACKAGES:-/home/${SUDO_USER:-tarpediem}/.local/var/pmbootstrap/packages/edge/aarch64}"/linux-samsung-gts7xl-*.apk | tail -1)}
 ZAP=${ZAP:-$root_dir/build/firmware-gpu/a650_zap.mbn}
+VENUS=${VENUS:-$root_dir/build/firmware-video/venus.mbn}
 USERNAME=${USERNAME:-tarpediem}
 PASSWORD_FILE=${PASSWORD_FILE:-$WORK/credentials/password}
 DEV=$root_dir/arch/gts7xl-device
@@ -236,6 +238,12 @@ device() {
 	done
 	# GPU zap shader (Samsung-signed, local only).
 	install -Dm644 "$ZAP" "$R/usr/lib/firmware/qcom/sm8250/samsung/gts7xl/a650_zap.mbn"
+	# Video codec firmware (Samsung-signed, local only); without it /dev/video* never appears.
+	if [ -s "$VENUS" ]; then
+		install -Dm644 "$VENUS" "$R/usr/lib/firmware/qcom/sm8250/samsung/gts7xl/venus.mbn"
+	else
+		log "no $VENUS: no hardware video decoding (tools/extract-venus.py)"
+	fi
 	# Audio (r20 work): ADSP firmware (Samsung-signed, local package) and the UCM + WirePlumber
 	# files from the pmaports packages; PipeWire ALSA/Pulse and alsa-utils from the repos.
 	for a in ${AUDIO_APKS:-}; do

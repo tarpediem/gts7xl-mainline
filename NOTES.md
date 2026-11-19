@@ -1998,3 +1998,65 @@ Kernel gaps for r26 (Android netd firewall rules fail; basic networking unaffect
 NETFILTER_XT_MATCH_{OWNER,BPF,CONNMARK,SOCKET,IPRANGE,QUOTA}, NETFILTER_XT_TARGET_{MARK,
 CONNMARK,CT,IDLETIMER,NFLOG}, NETFILTER_XT_CONNMARK; the legacy iptable_*/ip6table_* modules
 exist (=m) but are not loaded (the container cannot modprobe) -> load them via modules-load.d.
+
+## 2026-11-19 — r26: hardware video decoding (Venus), kexec-tested (r25 kernel + r26 DTB), not flashed
+
+Owner: hardware decoding for Moonlight (top priority). On top of r25.
+
+**Driver: Venus, not Iris.** Both bind `qcom,sm8250-venus` in 7.3; Venus is the mature one for
+SM8250 (HFI 6xx, years upstream, already `CONFIG_VIDEO_QCOM_VENUS=m`), `CONFIG_VIDEO_QCOM_IRIS`
+stays unset (only one may bind). DTS (linux b837580a1 = aport patch 0048, pkgrel 26): `&venus`
+okay with `firmware-name = "qcom/sm8250/samsung/gts7xl/venus.mbn"`; `video_mem` was already at the
+stock address 0x8d900000 (5 MiB, matches the firmware's 0x500000 span). Power domains, clocks,
+interconnects, iommu: sm8250.dtsi unchanged.
+
+**Firmware.** Stock NON-HLOS `image/venus.{mdt,b00-b10,b19}` (VIDEO.VPU.1.0-00102-PROD-5,
+Samsung-signed) -> `tools/extract-venus.py --non-hlos build/firmware-gpu/work/NON-HLOS.bin
+build/firmware-video` -> venus.mbn (1975412 bytes, sha256 c7036203...6419). Installed on the
+tablet in /lib/firmware/qcom/sm8250/samsung/gts7xl/ (outside pacman; harmless on r24, which has
+no venus node). `tools/build-omarchy-rootfs.sh` installs it too (`VENUS`). Never commit it.
+
+**Kexec test** (`tools/video-kexec-test.sh`, r25 apk Image + DTB built from linux b837580a1,
+identical venus content to r26): `qcom-venus` probes, /dev/video0 decoder (H264, HEVC, VP8, VP9,
+MPEG-2 -> NV12/Q08C), /dev/video1 encoder (H264, HEVC, VP8).
+- ffmpeg 9.0.2 (Arch ARM build has the v4l2m2m wrappers): `-c:v h264_v4l2m2m` 1080p60 x264
+  clip: 590 frames at 576 fps. HEVC 1080p x265 ultrafast: 575/600 frames, 6 "driver decode
+  error" at the start (not seen in the Moonlight HEVC stream).
+- **Width bug:** frame widths 2784 and 2800 (174/175 macroblocks) fail with firmware session
+  error 0x1009 HFI_ERR_SESSION_INSUFFICIENT_RESOURCES and no frame; 2560, 2688, 2752, 2808, 2816,
+  3840 decode fine (heights 1600-2160 all fine). So the native 2800x1752 does NOT decode; stream
+  at 2816x1760 (Sunshine scales, the compositor scales back). Cause not found yet (suspect the
+  driver's internal buffer sizes for those widths, hfi_plat_bufs_v6).
+- **GPU after kexec:** if the BOOT kernel already started the GPU (GNOME), the GMU times out in the
+  kexec'd kernel (`HFI_H2F_MSG_GX_BW_PERF_VOTE timed out`, `gpu hw init failed: -110`) and every
+  Wayland client falls back to llvmpipe (glmark2 ~85, Moonlight at 14 fps). Not a real-boot
+  problem. Test recipe: `systemctl set-default multi-user.target`, reboot the BOOT kernel (GPU never
+  started), then kexec with `APPEND=systemd.unit=graphical.target` (the script restores
+  graphical.target as default). The ABL fills the 2048-byte command line, so the script drops
+  `androidboot.*` before appending. glmark2-es2-wayland then: FD650, score 1343.
+- **Moonlight 6.2.0 (packaged, unmodified):** with `--video-decoder hardware` it picks
+  `h264_v4l2m2m` / `hevc_v4l2m2m` (moonlight's non-hwaccel decoder list). Upstream FFmpeg
+  v4l2m2m gives software NV12 frames (no DRM_PRIME), so the EGL/DRM zero-copy test fails and it
+  uses the SDL renderer (OpenGL, on the Adreno). 2816x1760@60 from the PC, 40 s:
+  - H.264: 60.3 fps received, **59.4 fps rendered**, 1.0 % dropped (jitter), decode 5.8 ms average
+    (5.3..10.2), render 8.8 ms incl. V-sync, Moonlight 61 % of one core, gnome-shell 19 %.
+  - HEVC: decode 4.8 ms average (4.4..9.0), 0.8 % dropped, Moonlight 58 %, gnome-shell 19 %.
+  - No venus session errors during either stream.
+  Before (software decode): could not keep up at this size.
+- Back on r24 (BOOT): graphical.target active and default, session up, Wi-Fi up, no failed units.
+
+| File | sha256 |
+|---|---|
+| `build/archive/boot-shim-r26-b56c7233.img` (BOOT) | `b56c7233486ca114f009f3fb35af02b6e0830e63a4658a56fe42972a7d885109` |
+| `build/archive/recovery-shim-r26-50300248.img` (RECOVERY, not to flash) | `503002485b6a6ed35e9b1ad5f9bd0e5eee5840152d6c7f87e7a43d55c2f31205` |
+| `build/video-r26/linux-samsung-gts7xl-7.3.4-r26.apk` | `442c89ea6f3bd582de839d7d24c7ae400bc3a2e1ec46e2e854657d978faea791` |
+| `build/omarchy/pkg-r26/linux-gts7xl-7.3.4.r26-1-aarch64.pkg.tar.zst` | `3256d1fbebe960f2529715ec0e862098adc76eecfe27e4103776eddf3c0ebc88` |
+
+Cmdline md5 identical to r24 (`--cmdline-from boot-shim-r24`). All pmbootstrap calls in
+`sudo unshare --mount --propagation private`; host mounts checked before and after.
+The r26 kernel binary itself was not kexec'd (only r25 + the r26 DTB); DTS diff r25 -> r26 is
+the venus node only.
+Before flashing r26: install the Omarchy package (module dir 7.3.4-r26; keep r20-r25 dirs).
+Pending: the 2784/2800-width firmware error; zero-copy (DRM_PRIME from v4l2m2m needs a patched
+FFmpeg, e.g. the Raspberry Pi v4l2 drm_prime series, as a private ~/.local build for Moonlight;
+not needed at 60 fps today); Waydroid netfilter options listed above not added in r26.
