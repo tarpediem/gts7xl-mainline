@@ -2060,3 +2060,81 @@ Before flashing r26: install the Omarchy package (module dir 7.3.4-r26; keep r20
 Pending: the 2784/2800-width firmware error; zero-copy (DRM_PRIME from v4l2m2m needs a patched
 FFmpeg, e.g. the Raspberry Pi v4l2 drm_prime series, as a private ~/.local build for Moonlight;
 not needed at 60 fps today); Waydroid netfilter options listed above not added in r26.
+
+## 2026-11-19 — r28: Venus width fix, Waydroid netd modules, microphones (kexec-tested from r24, not flashed)
+
+Owner (away all day): fix the 2800x1752 decode, then Waydroid netfilter, rear camera, microphones;
+one flash tonight. r27 (Venus fix + netfilter config) was an intermediate test build; **r28 is the
+release** (r27 + s5k3m5 19.2 MHz PLL + microphone DTS).
+
+**1. Venus "insufficient resources" — root cause and fix (linux ec8e20f5f, aport 0049).** With
+`venus/fw_level` = 0x1f and dynamic debug, the firmware said
+`vDec_AttachInternalBuffers: Insufficient memory for bin buffers. size = 29569024` for
+2800x1760; the driver had set the scratch (bin) buffer to 29568000 bytes. The HFI 6xx firmware
+splits the bin buffer between the VPP pipes and checks each share aligned to 256 bytes; the
+driver (hfi_plat_bufs_v6.c) aligned only the totals, so with 4 pipes (SM8250) it is up to
+3 x 256 bytes short whenever size/4 is not a multiple of 256. Failing sizes looked random:
+1904x1080, 1936x1080, 2736..2800x1752, 2800x480 failed; 1920x1080, 2816x1760, 2800x720 worked.
+Fix: `ALIGN(size / num_vpp_pipes, 256) * num_vpp_pipes` for the H.264/HEVC hdr and res parts and
+the VPx bin buffers, as in the iris driver (iris_vpu_buffer.c) and the downstream formulas; the
+new size equals the firmware's for 2800x1760 (29569024) and 1904x1088 (12430336), unchanged where
+it already worked, no change with 1 pipe (sc7280, qcm2290). The firmware's "Insufficient memory
+for output2 ... size_internal_s" warning at session start is harmless (also printed for working
+sizes). Upstream: not fixed in the 7.3 venus driver; worth sending.
+Results (r27 and r28): every size above decodes, 0 firmware errors, H.264 and HEVC.
+Moonlight at native **2800x1752**: H.264 59.5 fps rendered, 0.61 % dropped, render 8.8 ms incl.
+V-sync, Moonlight 61 % of a core; HEVC 59.5 fps, 0.78 %.
+
+**2. Waydroid netd.** Config =m: NETFILTER_XT_MATCH_{OWNER,BPF,CONNMARK,SOCKET,IPRANGE,QUOTA},
+NETFILTER_XT_TARGET_{MARK,CONNMARK,CT,IDLETIMER,NFLOG}, NETFILTER_XT_CONNMARK,
+NETFILTER_NETLINK_LOG (for NFLOG). `arch/gts7xl-device/files/gts7xl-waydroid-netfilter.conf`
+(modules-load: the 8 legacy iptable_/ip6table_{filter,nat,mangle,raw} + 10 xt_ modules), installed
+by install.sh. Test (r27): all 18 load, ufw active (INPUT/FORWARD DROP unchanged), host ping OK;
+`waydroid session start`: boot_completed 1, 42 netd chains (bw_/fw_/oem_/st_/tetherctrl, incl.
+`-m bpf --object-pinned` rules), no netd errors in logcat, container ping OK; session and
+waydroid-container stopped afterwards (container service back to inactive/disabled). r28: 18/18
+modules load, ufw active.
+
+**3. Rear camera: not working, left.** s5k3m5 (linux ecd6d7fc1, aport 0050): at 19.2 MHz MCLK the
+24 MHz tables keep their timing with pre-dividers 4/4, VT multiplier 201 (964.8 MHz) and OP
+multiplier x5/3 (720/792 MHz). With the rearcam DTB, libcamera 0.7.2 configures 4208x3120
+GRBG10 (soft ISP on the FD650) and the sensor reads back streaming (0x0100 = 1) with the new PLL
+values, but no frame arrives: frame counter 0x0005 stays 0xff (also with the original 24 MHz PLL
+values written by hand), CSIPHY0 0 interrupts, CSID0/VFE0 1-6. So the cause is not (only) the PLL:
+next to check lane order/clock-lane, the stock sensor init (the stock module bin stores registers by
+ID reference, decoding pending), MIPI settle. The camera stays in the separate rearcam test DTB;
+the BOOT DTB has no camera, so the patch has no effect on the release.
+
+**4. Microphones: working (linux 1ee1275c8 + db20f5010, aports 0051-0052).** VA macro:
+`dmic01_active` + new `dmic23_active` (LPI gpio8 dmic2_clk, gpio9 dmic2_data; stock
+cdc_dmic23_pinctrl), `vdd-micb-supply = <&vreg_s4a_1p8>` (stock pm8150_s4), 600 kHz; sound:
+`va-dai-link` (VA_CODEC_DMA_TX_0 -> vamacro) and `mm3-dai-link` (MultiMedia3 = PCM 2), as on
+qrb5165-rb5. The two mics are on **DMIC2/DMIC3**; DMIC0/1 read zeros. Raw capture, quiet room:
+-38.7 dBFS AC per channel, DC ~0, channels differ. UCM (pmaports alsa-ucm-conf-samsung-gts7xl
+pkgrel 2): device "Mic" (VA DEC0/1 MUX VA_DMIC, VA DMIC MUX0/1 DMIC2/DMIC3, VA_AIF1_CAP DEC0/1,
+MultiMedia3 Mixer VA_CODEC_DMA_TX_0; CapturePCM hw:0,2). PipeWire picked S24_LE and read the
+DSP's left-justified 32-bit samples 48 dB too loud (-4.8 dBFS, clipped): the WirePlumber rule
+(51-gts7xl-speakers.conf) now forces S16LE for platform-sound inputs too -> -38.7 dBFS through
+PipeWire. No playback was done; speaker volume untouched (hardware route 0.62).
+**Warning:** this UCM on a kernel without PCM 2 (r24/r25) makes the card lose its speaker sink:
+installed on the tablet during the test, then the original put back (backup
+/root/HiFi.conf.bak-pre-mic-20261119); `tools/post-flash-r28.sh` installs it after the flash.
+Restarting PipeWire left the raw "Speakers" sink as the configured default once (protection
+bypassed): set back to "Speakers (protected)"; the post-flash script does the same.
+
+**kexec notes.** Venus, like the GMU, does not survive kexec once started ("failed to reset venus
+core", probe -110): kexec from a BOOT kernel that never used them (r24 in multi-user, then
+`APPEND=systemd.unit=graphical.target`). The kexec test scripts lose /tmp (tmpfs) each time.
+
+| File | sha256 |
+|---|---|
+| `build/archive/boot-shim-r28-14d7240a.img` (BOOT) | `14d7240a51c2a5ba63c9d4d65da6abdfa79fdc8892ef3675643731ac5d5e6069` |
+| `build/archive/recovery-shim-r28-cb4d5e15.img` (RECOVERY, not to flash) | `cb4d5e15e9e8c2b581f8f684b87a68fd225559cd2991d30aef766d16f3d78330` |
+| `build/video-r28/linux-samsung-gts7xl-7.3.4-r28.apk` | `524a174c8656fc3b2d9d8855f50edc76efdaf2ea21fc9729915d7b7b940c707a` |
+| `build/omarchy/pkg-r28/linux-gts7xl-7.3.4.r28-1-aarch64.pkg.tar.zst` | `460e22a0553a2ae06801c481a59bffb1be31d9782670c72f61200fb1ef3edbc4` |
+
+Cmdline md5 identical to r24. r26 (Venus only) is superseded by r28 (archived, not to flash).
+Omarchy on the tablet: `linux-gts7xl 7.3.4.r28-1` installed (hook dry run, BOOT not written,
+WRITE_BOOT=no); module dirs 7.3.4, r20-r25 (r25 put back after the upgrade), r28; hand-installed
+r26/r27 test dirs removed. Firmware venus.mbn in place. Tablet left on BOOT r24, graphical.target,
+GNOME and Wi-Fi up, panel off (Mutter PowerSaveMode 3).

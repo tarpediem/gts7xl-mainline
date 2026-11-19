@@ -9,6 +9,7 @@ inst 755 gts7xl-bt-addr.sh usr/lib/gts7xl/gts7xl-bt-addr
 sed 's|/usr/libexec/gts7xl-bt-addr|/usr/lib/gts7xl/gts7xl-bt-addr|' "$f/gts7xl-bt-addr.service" > "$R/usr/lib/systemd/system/gts7xl-bt-addr.service"
 inst 644 gts7xl-bt-addr.conf usr/lib/systemd/system/bluetooth.service.d/gts7xl-bt-addr.conf
 inst 644 gts7xl-bt-hid.conf usr/lib/modules-load.d/gts7xl-bt-hid.conf
+inst 644 gts7xl-waydroid-netfilter.conf usr/lib/modules-load.d/gts7xl-waydroid-netfilter.conf
 inst 755 60-gts7xl-powerkey.sh usr/lib/gts7xl/gts7xl-powerkey
 sed 's|/usr/libexec/gts7xl-powerkey|/usr/lib/gts7xl/gts7xl-powerkey|' "$f/gts7xl-powerkey.service" > "$R/usr/lib/systemd/system/gts7xl-powerkey.service"
 printf '\n[Install]\nWantedBy=multi-user.target\n' >> "$R/usr/lib/systemd/system/gts7xl-powerkey.service"
