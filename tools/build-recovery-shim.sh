@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Build the RECOVERY and BOOT images that carry the boot shim, from a pmbootstrap export.
 #
-#   tools/build-recovery-shim.sh [--cmdline-from IMG] [BUILD_DIR]   (default: build/)
+#   tools/build-recovery-shim.sh [--cmdline-from IMG [--drop-param WORD]] [BUILD_DIR]
+#                                                      (BUILD_DIR default: build/)
 #
 #   --cmdline-from IMG  use the kernel cmdline of IMG (a previous recovery-shim/boot-shim
 #                       image) instead of the one pmbootstrap wrote into boot.img: a kernel
 #                       update for an already written root filesystem must keep its UUIDs.
+#   --drop-param WORD   with --cmdline-from: remove that exact word from the cmdline
+#                       (r29 drops cpuidle.off=1).
 #
 # Needs in BUILD_DIR: boot.img, vmlinuz, dtbs/sm8250-samsung-gts7xl.dtb (pmbootstrap export)
 # and stock/boot-stock.img, stock/recovery.img (stock T976B firmware).
@@ -23,6 +26,11 @@ cmdline_from=""
 if [ "${1:-}" = "--cmdline-from" ]; then
     cmdline_from=$(realpath "$2"); shift 2
 fi
+drop=""
+if [ "${1:-}" = "--drop-param" ]; then
+    [ -n "$cmdline_from" ] || { echo "--drop-param needs --cmdline-from" >&2; exit 1; }
+    drop=$2; shift 2
+fi
 build=$(realpath "${1:-$root/build}")
 
 for f in boot.img vmlinuz dtbs/sm8250-samsung-gts7xl.dtb stock/boot-stock.img stock/recovery.img; do
@@ -38,6 +46,10 @@ python3 "$tools/xz_ramdisk.py" "$build/boot.img" "$build/boot-xz.img"
 if [ -n "$cmdline_from" ]; then
     cmdline=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import sign_boot
 print(sign_boot.get_cmdline(open(sys.argv[2], "rb").read()))' "$tools" "$cmdline_from")
+    if [ -n "$drop" ]; then
+        cmdline=$(python3 -c 'import sys; w = sys.argv[1].split(); d = sys.argv[2]
+assert d in w, "not in cmdline: " + d; print(" ".join(x for x in w if x != d))' "$cmdline" "$drop")
+    fi
     echo "cmdline from $cmdline_from: $cmdline"
     python3 "$tools/sign_boot.py" --stock "$build/stock/boot-stock.img" --replace-cmdline "$cmdline" \
         "$build/boot-xz.img" "$build/boot-signed.img"

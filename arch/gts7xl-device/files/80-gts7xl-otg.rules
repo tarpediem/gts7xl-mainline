@@ -1,0 +1,4 @@
+# gts7xl: power USB devices as a PC does. "auto" switches the 5 V output on when a device is
+# attached; the charger driver keeps every check (no outside VBUS, battery 15 % or more and
+# within temperature, 900 mA limit, off on detach). The attribute exists once the driver is bound.
+ACTION=="add|bind", SUBSYSTEM=="i2c", DRIVER=="max77705-charger", ATTR{otg_vbus}="auto"

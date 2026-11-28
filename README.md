@@ -65,15 +65,13 @@ On the installed kernel:
   battery is critical.
 - Sensors through the sensor DSP: screen rotation; cover magnets and buttons.
 - UFS storage, USB networking, Waydroid with the Play Store.
+- USB host (OTG): a keyboard through an adapter is detected and powered when plugged.
+- Suspend (s2idle), woken by the power key. Nothing triggers it automatically yet.
 
 ## Partly
 
-- Suspend: works when the kernel is booted without `cpuidle.off=1` (tested by kexec, RTC and
-  power key wake). The installed boot image still has that option.
 - Rear camera: detected and powered, no picture yet.
 - Compass reads values; the light sensor is not found.
-- USB host (OTG): a keyboard through an OTG adapter works, after a few commands by hand
-  (`tools/usbc-mailbox-step.sh`, then the 5 V output); not automatic yet.
 
 ## Not yet
 

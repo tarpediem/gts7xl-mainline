@@ -2180,3 +2180,27 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - Wall charger again: DCP, 3000 mA limit, about +1.49 A, role device.
 - E3b (mode 0x03) not needed for OTG; not run.
 - To make it automatic: the charger driver must do E2+E3a at boot and write COM_USB on a source attach (the firmware opens the switch on detach); decide whether `otg_vbus` defaults to auto.
+
+## r29 built and kexec-tested (2026-11-29, not flashed)
+
+- r29 = r28 + patches 0053/0054 (charger driver enables USB-C source capability at boot, DT `maxim,usbc-source-mode = <1>`, closes the data switch on a source attach); BOOT cmdline without `cpuidle.off=1` (`build-recovery-shim.sh --cmdline-from r28 --drop-param cpuidle.off=1`, only difference).
+- `arch/gts7xl-device`: udev rule `80-gts7xl-otg.rules` sets `otg_vbus=auto` (installed on the tablet).
+- kexec from r28: boots, `psci_idle`, `usbc_source_mode=1`, `otg_vbus=auto`, charging +1.50 A (DCP 3000 mA), `rtcwake -m freeze -s 25` resumes, Wi-Fi back, ADSP/SLPI running, no failed units. OTG adapter not yet tried on this kernel.
+- Omarchy package `linux-gts7xl 7.3.4.r29-1` installed on the tablet (WRITE_BOOT=no, BOOT untouched), module dirs r20-r25, r28 (put back), r29.
+
+| File | sha256 |
+|---|---|
+| `build/archive/boot-shim-r29-4c1600dc.img` (BOOT) | `4c1600dc0d6bd8c37deb1fb250c6b65853fe3c29a125c8f9b35f8b23ea405637` |
+| `build/otg-r29/linux-samsung-gts7xl-7.3.4-r29.apk` | `a81620bbae54e49ecbbd5916e8a8410b960560208cf2a3713db2f95e43bb53a1` |
+| `build/omarchy/pkg-r29/linux-gts7xl-7.3.4.r29-1-aarch64.pkg.tar.zst` | `141aca9ea7339b0303deb2de9ff838ee1321620535cbd91bba2fbab9cc72fb75` |
+
+- OTG on r29, owner with the adapter (kexec): keyboard enumerated and powered with no command, two plug/unplug cycles clean (boost off on detach), wall charger after: DCP, +1.48 A.
+
+## 2026-11-29T06:29:56+07:00 flash
+- BOOT: 4c1600dc0d6bd8c37deb1fb250c6b65853fe3c29a125c8f9b35f8b23ea405637 build/archive/boot-shim-r29-4c1600dc.img
+
+## 2026-11-29 flash
+- BOOT: 4c1600dc0d6bd8c37deb1fb250c6b65853fe3c29a125c8f9b35f8b23ea405637 build/archive/boot-shim-r29-4c1600dc.img (rollback: boot-shim-r28-14d7240a.img, or Vol Up + Power)
+- On BOOT r29, owner present: suspend and power-key wake on the desktop (GPU and display back, Wi-Fi, speakers OK), USB keyboard through the OTG adapter with no command.
+- Power-key race: the handler could run before suspend_stats/success was updated and blanked the screen on the wake press; it now looks again 0.5 s later before blanking (test added, verified).
+- Still: ufshcd WriteBooster query errors after resume; iio-sensor-proxy start race; nothing suspends by itself yet (power key only blanks, lid ignored, GNOME idle action "nothing").

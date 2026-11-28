@@ -250,3 +250,53 @@ def test_dts_dual_role_device_default():
     assert 'role-switch-default-mode = "peripheral";' in m
     assert "usb-role-switch = <&usb_1_dwc3>;" in text
     assert int(re.search(r"maxim,otg-min-capacity-percent = <(\d+)>;", text).group(1)) >= 15
+
+
+@needs_linux
+def test_usbc_source_setup_is_explicit_and_ordered():
+    """E2 then E3 (docs/max77705-usbc-pd-design.md): firmware auto VBUS off and acknowledged
+    before source capability; only on request, only modes 1 or 3, no other opcode."""
+    src = CHG.read_text()
+    setup = _fn(src, "max77705_usbc_source_setup", ret="static int ")
+    auto_off = setup.index("MAX77705_USBC_OP_FACTORY_TEST, 0x00")
+    alt = setup.index("MAX77705_USBC_OP_SET_ALTERNATEMODE, mode")
+    assert auto_off < alt
+    assert "if (ret)\n\t\treturn ret;" in setup[auto_off:alt]
+    cmd = _fn(src, "max77705_usbc_cmd", ret="static int ")
+    assert "MAX77705_USBC_REG_OPCODE_RESP" in cmd and "!= opcode" in cmd
+    store = _fn(src, "usbc_source_mode_store", ret="static ssize_t ")
+    assert "mode != 1 && mode != 3" in store
+    assert "max77705_usbc_source_setup(chg, mode)" in store
+    # two callers (sysfs and the opt-in boot setup); three commands in the whole driver
+    assert src.count("max77705_usbc_source_setup(") == 3
+    assert src.count("max77705_usbc_cmd(chg,") == 3
+
+
+@needs_linux
+def test_usbc_boot_setup_is_opt_in_from_dt():
+    src = CHG.read_text()
+    assert 'device_property_read_u32(dev, "maxim,usbc-source-mode", &val)' in src
+    assert "val == 1 || val == 3" in src
+    work = _fn(src, "max77705_usbc_work", ret="static void ")
+    assert "if (chg->usbc_boot_mode) {" in work
+    assert work.index("max77705_usbc_source_setup(chg, chg->usbc_boot_mode)") < work.index(
+        "max77705_read_cc_stat(chg)")
+    assert "chg->usbc_boot_mode = 0;" in work
+
+
+@needs_linux
+def test_usbc_data_switch_closed_on_source_attach():
+    """The firmware leaves the data switch open after a detach: COM_USB (CTRL1 0x09) is sent on a
+    debounced source attach, before the host role, and only when source mode is on."""
+    work = _fn(CHG.read_text(), "max77705_usbc_work", ret="static void ")
+    com = work.index("max77705_usbc_cmd(chg, MAX77705_USBC_OP_CTRL1_W, MAX77705_USBC_COM_USB)")
+    assert work.index("raw == MAX77705_CC_CCSTAT_SOURCE") < com
+    assert com < work.index("max77705_set_role(chg, USB_ROLE_HOST)")
+    assert "chg->usbc_source_mode &&" in work[:com]
+
+
+def test_dts_asks_for_usbc_source_mode_1():
+    dts = LINUX / "arch" / "arm64" / "boot" / "dts" / "qcom" / "sm8250-samsung-gts7xl.dts"
+    if not dts.exists():
+        pytest.skip("needs the linux/ checkout")
+    assert "maxim,usbc-source-mode = <1>;" in dts.read_text()

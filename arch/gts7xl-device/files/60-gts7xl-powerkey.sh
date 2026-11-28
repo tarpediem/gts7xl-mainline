@@ -36,6 +36,7 @@ wait_s="${GTS7XL_WAIT:-30}"
 # GTS7XL_* variables below are for the test only
 poll="${GTS7XL_POLL:-1}"
 eof_exit="${GTS7XL_EOF_EXIT:-0}"
+settle="${GTS7XL_SETTLE:-0.5}"
 
 pwrkey_name="pm8941_pwrkey"
 touch_name="STM FTS1BA90A Touchscreen"
@@ -109,6 +110,13 @@ suspends() {
 	cat "$sysfs/power/suspend_stats/success" 2>/dev/null || echo 0
 }
 
+# True (once) if the tablet suspended since the last time this said so.
+woke() {
+	s=$(suspends)
+	[ "$s" != "$seen" ] || return 1
+	seen=$s
+}
+
 watch() {
 	n=0
 	while ! pk=$(find_input "$pwrkey_name"); do
@@ -141,15 +149,21 @@ watch() {
 				down_ms=""
 				if [ "$held" -ge "$long_ms" ]; then
 					log "long press (${held} ms), ignored"
-				elif [ "$(suspends)" != "$seen" ]; then
+				elif woke; then
 					# First press since a suspend: it is (or may be) the one that woke
 					# the tablet. The resume already restored the screen; never blank it.
-					seen=$(suspends)
 					display_on
 					off=0
 				elif [ "$off" -eq 0 ]; then
-					display_off
-					off=1
+					# Userspace runs again a moment before the kernel counts the suspend:
+					# look once more before blanking.
+					sleep "$settle"
+					if woke; then
+						display_on
+					else
+						display_off
+						off=1
+					fi
 				else
 					display_on
 					off=0

@@ -60,3 +60,15 @@ def test_wake_press_after_blanked_suspend_turns_on(tmp_path):
     assert rig.state() == ("0", "0")
     fifo.close()
     assert proc.wait(timeout=10) == 0
+
+
+def test_counter_updated_just_after_the_wake_press(tmp_path):
+    """The handler can run before the kernel counts the suspend: it looks again before blanking."""
+    rig, proc, fifo = start(tmp_path)
+    fifo.write(press(100.0, 0.2))
+    time.sleep(0.15)                              # the press is read, the counter not yet written
+    rig.success.write_text("1\n")
+    assert wait_for(lambda: logged(rig) == ["display on"]), logged(rig)
+    assert rig.state() == ("0", "0")
+    fifo.close()
+    assert proc.wait(timeout=10) == 0
