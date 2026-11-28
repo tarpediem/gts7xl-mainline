@@ -2155,3 +2155,16 @@ GNOME and Wi-Fi up, panel off (Mutter PowerSaveMode 3).
 - After resume: 120 `ufshcd` WriteBooster query errors (`idn 31 failed -22`), none on a boot without suspend; reads/writes still work.
 - Power key wake works (checked twice by hand). The same press used to blank the screen again: `gts7xl-powerkey` now turns the screen on for the first press after a suspend (`tests/test_powerkey_resume.py`, verified on the tablet).
 - Not checked: wake by cover (no cover at hand), GPU/desktop resume (GPU is dead after kexec), audio, drain while suspended. `cxsd`/`aosd`/`ddr` counts stay 0: the SoC does not reach its deep sleep states yet.
+
+## USB-C mailbox E1 (2026-11-29, BOOT r28, wall charger plugged)
+
+- r28 already has the r25 role switch and `otg_vbus`, so E1-E3 need no kexec.
+- Reads before any configuration write: CCCTRL1 (0x0B)=0x9f, CCCTRL2 (0x0D)=0x04, CCCTRL3 (0x0F)=0xef, CTRL1 (0x05)=0x3f, CTRL3 (0x09)=0x36. CCStatus0=0x71 (CCStat 1, sink), VBUS output off, role device.
+- Deviation from the plan: the charger was plugged (the plan says nothing plugged). Repeat with the port empty before E2.
+- Next, with the owner: OTG adapter + USB keyboard, battery at 20 % or more.
+
+## USB-C source setup in the charger driver (2026-11-29, not flashed, uncommitted)
+
+- New sysfs `usbc_source_mode` (write 1 or 3): FACTORY_TEST 0x00 (auto VBUS off, echo checked), then SET_ALTERNATEMODE. Never sent on its own; to become boot-time once E3 confirms which mode. Replay after a firmware reset not done yet.
+- linux/ (drivers/power/supply/max77705_charger.c + header), test in tests/test_kernel_charger.py (20 passed), object compiles with W=1 and no warnings.
+- `tools/usbc-mailbox-step.sh` replaces the kexec script for E1-E3 on r25+ kernels. A dry run with the charger plugged sent E2 (0x54 = 0x00) once from its abort path; the script now writes nothing when VBUS is already there.
