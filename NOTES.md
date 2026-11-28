@@ -2138,3 +2138,12 @@ Omarchy on the tablet: `linux-gts7xl 7.3.4.r28-1` installed (hook dry run, BOOT 
 WRITE_BOOT=no); module dirs 7.3.4, r20-r25 (r25 put back after the upgrade), r28; hand-installed
 r26/r27 test dirs removed. Firmware venus.mbn in place. Tablet left on BOOT r24, graphical.target,
 GNOME and Wi-Fi up, panel off (Mutter PowerSaveMode 3).
+
+## 2026-11-24T16:38:09+07:00 flash
+- BOOT: 14d7240a51c2a5ba63c9d4d65da6abdfa79fdc8892ef3675643731ac5d5e6069 build/archive/boot-shim-r28-14d7240a.img
+
+## Battery: never suspend at critical level (2026-11-29)
+
+- UPower default critical action was `Sleep`: at 2 % the tablet entered s2idle (no tested wakeup on this board) and drained to empty.
+- Fix: `arch/gts7xl-device/files/upower-gts7xl.conf` -> `/etc/UPower/UPower.conf.d/60-gts7xl.conf` (PowerOff at 5 %). Verified: `upower -d` reports `critical-action: PowerOff`. A real power-off at 5 % has not been observed yet.
+- Open: idle drain with the screen off is about 3 %/h (from UPower history); `iio-sensor-proxy` can start before `hexagonrpcd` is ready and exit with "No sensors".
