@@ -1,11 +1,43 @@
-# gts7xl-mainline (RebutOS)
+<p align="center">
+  <img src="docs/media/banner.jpg" alt="RebutOS: a phoenix rising from a pile of e-waste" width="100%">
+</p>
+
+<h1 align="center">RebutOS · gts7xl-mainline</h1>
+
+<p align="center"><em>e-waste, rebooted</em></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Linux-7.3.4%20mainline-ff4fc3" alt="Linux 7.3.4 mainline">
+  <img src="https://img.shields.io/badge/SoC-Snapdragon%20865-22d3ee" alt="Snapdragon 865">
+  <img src="https://img.shields.io/badge/GPU-Adreno%20650%20%C2%B7%20freedreno-a855f7" alt="Adreno 650, freedreno">
+  <img src="https://img.shields.io/badge/userland-Omarchy%20%2B%20GNOME-facc15" alt="Omarchy and GNOME">
+  <img src="https://img.shields.io/badge/license-GPL--2.0-555" alt="GPL-2.0">
+</p>
+
+<p align="center">
+  <a href="https://chezmoicamarche.info/rebutos/en/"><strong>Story, videos and porting guide →</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://chezmoicamarche.info/rebutos/">en français</a>
+</p>
 
 Mainline Linux on the Samsung Galaxy Tab S7+ 5G (SM-T976B, Qualcomm SM8250, codename
 `gts7xl`): kernel 7.3.4, Omarchy (Arch Linux ARM) with GNOME for the touch screen.
 postmarketOS was used for the bring-up.
 
-The story, photos and a porting guide: <https://chezmoicamarche.info/rebutos/en/>
-([français](https://chezmoicamarche.info/rebutos/)).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/media/tablet.webp" alt="The tablet running GNOME"><br><sub>GNOME on the tablet</sub></td>
+    <td width="50%"><img src="docs/media/fastfetch.webp" alt="fastfetch with the RebutOS phoenix"><br><sub>fastfetch and the phoenix</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/apps.webp" alt="GNOME app grid"><br><sub>App grid, Android apps included</sub></td>
+    <td><img src="docs/media/waydroid.webp" alt="Android running in Waydroid"><br><sub>Android in Waydroid</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/keyboard.webp" alt="On-screen keyboard over the project page in Firefox"><br><sub>On-screen keyboard</sub></td>
+    <td valign="middle" align="center"><sub>Photos of the real screen, taken by hand.<br>The banner is an AI-generated illustration.</sub></td>
+  </tr>
+</table>
 
 This repository holds the tooling, notes and runbooks. The kernel and the postmarketOS
 packages live in two companion repositories:
