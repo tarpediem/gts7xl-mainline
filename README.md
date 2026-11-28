@@ -72,11 +72,12 @@ On the installed kernel:
   power key wake). The installed boot image still has that option.
 - Rear camera: detected and powered, no picture yet.
 - Compass reads values; the light sensor is not found.
-- USB host: the role switch is in place, OTG adapters are not detected yet.
+- USB host (OTG): a keyboard through an OTG adapter works, after a few commands by hand
+  (`tools/usbc-mailbox-step.sh`, then the 5 V output); not automatic yet.
 
 ## Not yet
 
-- USB host devices and video out over USB-C, 9 V fast charging (USB Power Delivery).
+- Video out over USB-C, 9 V fast charging (USB Power Delivery).
 - Front and ultra-wide cameras (no Linux driver for those sensors).
 - 5G modem, fingerprint reader.
 - Sending the patches upstream.

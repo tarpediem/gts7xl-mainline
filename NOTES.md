@@ -2168,3 +2168,15 @@ GNOME and Wi-Fi up, panel off (Mutter PowerSaveMode 3).
 - New sysfs `usbc_source_mode` (write 1 or 3): FACTORY_TEST 0x00 (auto VBUS off, echo checked), then SET_ALTERNATEMODE. Never sent on its own; to become boot-time once E3 confirms which mode. Replay after a firmware reset not done yet.
 - linux/ (drivers/power/supply/max77705_charger.c + header), test in tests/test_kernel_charger.py (20 passed), object compiles with W=1 and no warnings.
 - `tools/usbc-mailbox-step.sh` replaces the kexec script for E1-E3 on r25+ kernels. A dry run with the charger plugged sent E2 (0x54 = 0x00) once from its abort path; the script now writes nothing when VBUS is already there.
+
+## USB OTG works (2026-11-29, BOOT r28, by hand, owner present)
+
+Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TEST 0x00, SET_ALTERNATEMODE 0x01; answer to the latter was `0x55 0x11`), then plug the OTG adapter + keyboard.
+
+- Adapter detected for the first time: CCStatus0 0x8a (CCStat 2, source), role host by itself, xhci up, VBUS still off.
+- `otg_vbus=auto`: boost on (CNFG_00 0x1a, 900 mA limit), about -1.05 A from the battery, keyboard powered.
+- No enumeration yet: CTRL1 read 0x00 (data switch open). Mailbox CTRL1_W 0x06 0x09 (COM_USB, as the initramfs hook writes; owner approved) -> AULA F108Pro enumerated at 12 Mb/s, typing works.
+- Unplug: boost off by itself ("VBUS output off (detach)"), role device. `otg_vbus` then set back to off.
+- Wall charger again: DCP, 3000 mA limit, about +1.49 A, role device.
+- E3b (mode 0x03) not needed for OTG; not run.
+- To make it automatic: the charger driver must do E2+E3a at boot and write COM_USB on a source attach (the firmware opens the switch on detach); decide whether `otg_vbus` defaults to auto.
