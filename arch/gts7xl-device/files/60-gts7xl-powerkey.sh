@@ -104,6 +104,11 @@ display_on() {
 	log "display on"
 }
 
+# Number of successful suspends since boot (0 where the kernel does not say).
+suspends() {
+	cat "$sysfs/power/suspend_stats/success" 2>/dev/null || echo 0
+}
+
 watch() {
 	n=0
 	while ! pk=$(find_input "$pwrkey_name"); do
@@ -116,6 +121,7 @@ watch() {
 
 	off=0
 	down_ms=""
+	seen=$(suspends)
 	while :; do
 		exec 3< "$ev" || { log "cannot open $ev"; return 1; }
 		while :; do
@@ -135,6 +141,12 @@ watch() {
 				down_ms=""
 				if [ "$held" -ge "$long_ms" ]; then
 					log "long press (${held} ms), ignored"
+				elif [ "$(suspends)" != "$seen" ]; then
+					# First press since a suspend: it is (or may be) the one that woke
+					# the tablet. The resume already restored the screen; never blank it.
+					seen=$(suspends)
+					display_on
+					off=0
 				elif [ "$off" -eq 0 ]; then
 					display_off
 					off=1

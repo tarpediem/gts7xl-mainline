@@ -2147,3 +2147,11 @@ GNOME and Wi-Fi up, panel off (Mutter PowerSaveMode 3).
 - UPower default critical action was `Sleep`: at 2 % the tablet entered s2idle (no tested wakeup on this board) and drained to empty.
 - Fix: `arch/gts7xl-device/files/upower-gts7xl.conf` -> `/etc/UPower/UPower.conf.d/60-gts7xl.conf` (PowerOff at 5 %). Verified: `upower -d` reports `critical-action: PowerOff`. A real power-off at 5 % has not been observed yet.
 - Open: idle drain with the screen off is about 3 %/h (from UPower history); `iio-sensor-proxy` can start before `hexagonrpcd` is ready and exit with "No sensors".
+
+## Suspend: first tests (2026-11-29, r28, kexec, nothing flashed)
+
+- `cpuidle.off=1` (bring-up workaround in `deviceinfo_kernel_cmdline`) disabled all CPU idle states. kexec without it: `psci_idle` registers, `cpu-sleep-*` and the cluster domain state are entered, no oops, Wi-Fi up (`psci: [Firmware Bug]: failed to set PC mode: -3` is printed with and without it).
+- `rtcwake -m freeze -s 30` in that kernel: s2idle entry, RTC wake, panel and Wi-Fi back, suspend_stats success=1 fail=0, Bluetooth powered, ADSP/SLPI running.
+- After resume: 120 `ufshcd` WriteBooster query errors (`idn 31 failed -22`), none on a boot without suspend; reads/writes still work.
+- Power key wake works (checked twice by hand). The same press used to blank the screen again: `gts7xl-powerkey` now turns the screen on for the first press after a suspend (`tests/test_powerkey_resume.py`, verified on the tablet).
+- Not checked: wake by cover (no cover at hand), GPU/desktop resume (GPU is dead after kexec), audio, drain while suspended. `cxsd`/`aosd`/`ddr` counts stay 0: the SoC does not reach its deep sleep states yet.
