@@ -2204,3 +2204,9 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - On BOOT r29, owner present: suspend and power-key wake on the desktop (GPU and display back, Wi-Fi, speakers OK), USB keyboard through the OTG adapter with no command.
 - Power-key race: the handler could run before suspend_stats/success was updated and blanked the screen on the wake press; it now looks again 0.5 s later before blanking (test added, verified).
 - Still: ufshcd WriteBooster query errors after resume; iio-sensor-proxy start race; nothing suspends by itself yet (power key only blanks, lid ignored, GNOME idle action "nothing").
+
+## Power key suspends (2026-11-29, BOOT r29, owner present)
+
+- `GTS7XL_SHORT=suspend` (drop-in on the tablet, set by `install.sh`): short press with the screen on blanks at once and suspends; screen dark or just woken: screen on. Initramfs/console keep the toggle. Hyprland bind now only turns the panel on.
+- Every suspend waited 15 s: `gsd-power` holds a delay lock while GNOME tries to lock the screen, which cannot work under SDDM. `logind-sleep.conf` (`InhibitDelayMaxSec=2`). The screen does not lock on resume (it never did here).
+- Owner: "Nickel".

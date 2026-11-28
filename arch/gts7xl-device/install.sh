@@ -12,7 +12,8 @@ inst 644 gts7xl-bt-hid.conf usr/lib/modules-load.d/gts7xl-bt-hid.conf
 inst 644 gts7xl-waydroid-netfilter.conf usr/lib/modules-load.d/gts7xl-waydroid-netfilter.conf
 inst 755 60-gts7xl-powerkey.sh usr/lib/gts7xl/gts7xl-powerkey
 sed 's|/usr/libexec/gts7xl-powerkey|/usr/lib/gts7xl/gts7xl-powerkey|' "$f/gts7xl-powerkey.service" > "$R/usr/lib/systemd/system/gts7xl-powerkey.service"
-printf '\n[Install]\nWantedBy=multi-user.target\n' >> "$R/usr/lib/systemd/system/gts7xl-powerkey.service"
+# A short press suspends on this image (the initramfs and console keep the screen toggle).
+printf '\n[Service]\nEnvironment=GTS7XL_SHORT=suspend\n\n[Install]\nWantedBy=multi-user.target\n' >> "$R/usr/lib/systemd/system/gts7xl-powerkey.service"
 inst 755 gts7xl-hypr-dpms usr/bin/gts7xl-hypr-dpms
 inst 755 gts7xl-volume usr/bin/gts7xl-volume
 inst 755 gts7xl-session-dpms usr/lib/gts7xl/gts7xl-session-dpms
@@ -39,6 +40,8 @@ inst 644 sshd-keyonly.conf etc/ssh/sshd_config.d/40-gts7xl-keyonly.conf
 inst 644 gts7xl-console.sysctl usr/lib/sysctl.d/60-gts7xl-console.conf
 inst 644 logind-powerkey.conf etc/systemd/logind.conf.d/40-gts7xl-powerkey.conf
 inst 644 logind-lid.conf etc/systemd/logind.conf.d/40-gts7xl-lid.conf
+# 90-: after Omarchy's own InhibitDelayMaxSec
+inst 644 logind-sleep.conf etc/systemd/logind.conf.d/90-gts7xl-sleep.conf
 inst 644 upower-gts7xl.conf etc/UPower/UPower.conf.d/60-gts7xl.conf
 inst 644 79-gts7xl-sensors.rules etc/udev/rules.d/79-gts7xl-sensors.rules
 inst 644 80-gts7xl-otg.rules etc/udev/rules.d/80-gts7xl-otg.rules

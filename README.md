@@ -66,7 +66,8 @@ On the installed kernel:
 - Sensors through the sensor DSP: screen rotation; cover magnets and buttons.
 - UFS storage, USB networking, Waydroid with the Play Store.
 - USB host (OTG): a keyboard through an adapter is detected and powered when plugged.
-- Suspend (s2idle), woken by the power key. Nothing triggers it automatically yet.
+- Suspend (s2idle): the power key puts the tablet to sleep and wakes it. No automatic
+  suspend on idle or cover yet; the screen does not lock on resume.
 
 ## Partly
 

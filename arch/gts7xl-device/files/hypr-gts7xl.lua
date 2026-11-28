@@ -21,9 +21,9 @@ hl.device({ name = "bt-keyboard", kb_options = "altwin:swap_lalt_lwin" })
 o.launch_on_start("squeekboard")
 o.bind("SUPER + K", "On-screen keyboard", "gts7xl-osk")
 
--- Power key: screen off/on (DPMS), as validated under pmOS; gts7xl-powerkey inhibits the
--- touchscreen on the same press. Replaces Omarchy's power menu on this key.
-o.rebind("XF86PowerOff", "Screen off/on", "gts7xl-hypr-dpms", { locked = true })
+-- Power key: gts7xl-powerkey suspends the tablet; Hyprland only makes sure the panel is on.
+-- Replaces Omarchy's power menu on this key.
+o.rebind("XF86PowerOff", "Screen on", "gts7xl-hypr-dpms", { locked = true })
 
 -- Volume keys capped at 60 % (no speaker protection firmware; distortion above that).
 o.rebind("XF86AudioRaiseVolume", "Volume up (max 60 %)", "gts7xl-volume raise", { locked = true, repeating = true })

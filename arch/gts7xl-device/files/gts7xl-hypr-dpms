@@ -1,10 +1,5 @@
 #!/bin/sh
-# Power key under Hyprland: toggle the panel with DPMS (the console's fb0/blank does not
-# apply while Hyprland holds the DRM master). gts7xl-powerkey still inhibits/uninhibits the
-# touchscreen on the same press.
-on=$(hyprctl -j monitors | jq -r '.[] | select(.name == "DSI-1") | .dpmsStatus')
-if [ "$on" = true ]; then
-	exec hyprctl dispatch dpms off DSI-1
-else
-	exec hyprctl dispatch dpms on DSI-1
-fi
+# Power key under Hyprland: gts7xl-powerkey suspends the tablet on a short press; here the
+# same press only makes sure the panel is on (the press that wakes the tablet, or a press
+# after the panel went dark).
+exec hyprctl dispatch dpms on DSI-1

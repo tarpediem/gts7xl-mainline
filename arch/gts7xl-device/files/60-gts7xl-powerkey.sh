@@ -37,6 +37,9 @@ wait_s="${GTS7XL_WAIT:-30}"
 poll="${GTS7XL_POLL:-1}"
 eof_exit="${GTS7XL_EOF_EXIT:-0}"
 settle="${GTS7XL_SETTLE:-0.5}"
+# What a short press does: "toggle" the display (default), or "suspend" the tablet
+# (Omarchy image): screen on -> suspend; screen dark, or just woken -> screen on.
+short="${GTS7XL_SHORT:-toggle}"
 
 pwrkey_name="pm8941_pwrkey"
 touch_name="STM FTS1BA90A Touchscreen"
@@ -117,6 +120,14 @@ woke() {
 	seen=$s
 }
 
+# True if a backlight says the panel is off (the session blanked it).
+screen_dark() {
+	for b in "$sysfs"/class/backlight/*/bl_power; do
+		[ -r "$b" ] && [ "$(cat "$b")" != 0 ] && return 0
+	done
+	return 1
+}
+
 watch() {
 	n=0
 	while ! pk=$(find_input "$pwrkey_name"); do
@@ -149,6 +160,21 @@ watch() {
 				down_ms=""
 				if [ "$held" -ge "$long_ms" ]; then
 					log "long press (${held} ms), ignored"
+				elif [ "$short" = suspend ]; then
+					if woke || screen_dark; then
+						display_on
+					else
+						# dark at once: the suspend itself takes a few seconds
+						display_off
+						sleep "$settle"
+						if woke; then
+							display_on
+						else
+							log "suspending"
+							systemctl suspend || log "suspend failed"
+						fi
+					fi
+					off=0
 				elif woke; then
 					# First press since a suspend: it is (or may be) the one that woke
 					# the tablet. The resume already restored the screen; never blank it.

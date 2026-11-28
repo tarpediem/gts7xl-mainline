@@ -18,7 +18,7 @@ def wait_for(predicate, seconds=5.0):
     return predicate()
 
 
-def start(tmp_path):
+def start(tmp_path, EXTRA_PATH="", **env):
     """Run the handler reading events from a FIFO, with a suspend counter at 0."""
     rig = Rig(tmp_path)
     stats = rig.sys / "power" / "suspend_stats"
@@ -26,6 +26,9 @@ def start(tmp_path):
     rig.success = stats / "success"
     rig.success.write_text("0\n")
     os.mkfifo(rig.events)
+    rig.env.update(env)
+    if EXTRA_PATH:
+        rig.env["PATH"] = EXTRA_PATH + ":" + rig.env["PATH"]
     rig.out = tmp_path / "out"
     proc = subprocess.Popen(rig.shell + [str(HOOK)], env=rig.env, text=True,
                             stdout=rig.out.open("w"), stderr=subprocess.STDOUT)
