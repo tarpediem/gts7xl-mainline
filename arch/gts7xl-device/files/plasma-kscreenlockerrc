@@ -1,0 +1,4 @@
+# gts7xl: no automatic lock (as on the previous system).
+[Daemon]
+Autolock=false
+LockOnResume=false

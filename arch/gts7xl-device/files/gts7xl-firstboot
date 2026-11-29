@@ -5,7 +5,12 @@
 set -u
 log() { echo "gts7xl-firstboot: $*"; }
 ufw allow ssh || log "ufw allow ssh failed"
-bash /usr/share/omarchy/install/config/firewall.sh || log "Omarchy firewall.sh failed"
+if [ -e /usr/share/omarchy/install/config/firewall.sh ]; then
+	bash /usr/share/omarchy/install/config/firewall.sh || log "Omarchy firewall.sh failed"
+else
+	ufw default deny incoming
+	ufw default allow outgoing
+fi
 ufw allow ssh
 # Waydroid (if installed later): DHCP/DNS from its bridge and routed (NAT) traffic.
 ufw allow in on waydroid0 comment "waydroid: DHCP/DNS from the Android container"

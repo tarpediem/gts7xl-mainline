@@ -1,0 +1,22 @@
+# gts7xl: gts7xl-powerkey owns the power button; no idle suspend; screen off after 5 min.
+[AC][SuspendAndShutdown]
+PowerButtonAction=0
+AutoSuspendAction=0
+
+[AC][Display]
+TurnOffDisplayIdleTimeoutSec=300
+
+[Battery][SuspendAndShutdown]
+PowerButtonAction=0
+AutoSuspendAction=0
+
+[Battery][Display]
+TurnOffDisplayIdleTimeoutSec=300
+
+[LowBattery][SuspendAndShutdown]
+PowerButtonAction=0
+AutoSuspendAction=0
+
+[LowBattery][Display]
+TurnOffDisplayIdleTimeoutSec=300
+

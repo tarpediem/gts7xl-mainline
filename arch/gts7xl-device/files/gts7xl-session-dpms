@@ -3,6 +3,15 @@
 # PowerSaveMode 3 = off, 0 = on), as the session user. Called by gts7xl-powerkey (root).
 # Does nothing when no gnome-shell runs (Hyprland handles the power key with its own bind).
 mode=0; [ "$1" = off ] && mode=3
+# Plasma: kscreen-doctor over the session's Wayland socket.
+pid=$(pgrep -x kwin_wayland | head -n1)
+if [ -n "$pid" ]; then
+	uid=$(stat -c %u /proc/"$pid")
+	state=on; [ "$1" = off ] && state=off
+	exec runuser -u "$(id -nu "$uid")" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+		WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+		kscreen-doctor --dpms "$state"
+fi
 pid=$(pgrep -x gnome-shell | head -n1)
 [ -n "$pid" ] || exit 0
 uid=$(stat -c %u /proc/"$pid")

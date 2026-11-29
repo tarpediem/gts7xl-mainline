@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Install the gts7xl device layer into an Arch/Omarchy root tree.
+# Install the gts7xl device layer into an Arch root tree (Omarchy, or plain Arch + Plasma).
 # usage: arch/gts7xl-device/install.sh ROOT USER   (as root; also used by the PKGBUILD later)
 set -euo pipefail
 R=$1 U=$2
 f=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/files
+omarchy=0; [ -d "$R/usr/share/omarchy" ] && omarchy=1
 inst() { install -D -m"$1" "$f/$2" "$R/$3"; }
 inst 755 gts7xl-bt-addr.sh usr/lib/gts7xl/gts7xl-bt-addr
 sed 's|/usr/libexec/gts7xl-bt-addr|/usr/lib/gts7xl/gts7xl-bt-addr|' "$f/gts7xl-bt-addr.service" > "$R/usr/lib/systemd/system/gts7xl-bt-addr.service"
@@ -30,10 +31,13 @@ inst 644 gts7xl-no-qemu-arm.binfmt etc/binfmt.d/qemu-arm-static.conf
 inst 644 gts7xl-no-qemu-arm.binfmt etc/binfmt.d/qemu-armeb-static.conf
 install -D -m440 "$f/10-gts7xl-wheel.sudoers" "$R/etc/sudoers.d/10-gts7xl-wheel"
 inst 644 00-gts7xl-no-foreign-kernel.hook usr/share/libalpm/hooks/00-gts7xl-no-foreign-kernel.hook
-inst 755 gts7xl-pacman-ignore "home/$U/.config/omarchy/hooks/pre-refresh-pacman.d/gts7xl-ignorepkg"
-chroot "$R" chown -R "$U:$U" "/home/$U/.config/omarchy"
+L='IgnorePkg = linux linux-aarch64'
+if [ "$omarchy" = 1 ]; then
+	inst 755 gts7xl-pacman-ignore "home/$U/.config/omarchy/hooks/pre-refresh-pacman.d/gts7xl-ignorepkg"
+	chroot "$R" chown -R "$U:$U" "/home/$U/.config/omarchy"
+	L='IgnorePkg = linux linux-aarch64 linux-omarchy linux-omarchy-headers linux-omarchy-aarch64 linux-omarchy-aarch64-headers linux-omarchy-dtbs limine limine-mkinitcpio-hook limine-snapper-sync'
+fi
 # IgnorePkg now (Omarchy's setup rewrote pacman.conf from its template).
-L='IgnorePkg = linux linux-aarch64 linux-omarchy linux-omarchy-headers linux-omarchy-aarch64 linux-omarchy-aarch64-headers linux-omarchy-dtbs limine limine-mkinitcpio-hook limine-snapper-sync'
 sed -i "/^IgnorePkg/d; 0,/^\[options\]$/s||[options]\n$L|" "$R/etc/pacman.conf"
 inst 644 gts7xl-wheel.rules usr/share/polkit-1/rules.d/40-gts7xl-wheel.rules
 inst 644 sshd-keyonly.conf etc/ssh/sshd_config.d/40-gts7xl-keyonly.conf
@@ -74,10 +78,16 @@ fi
 chroot "$R" systemctl unmask systemd-zram-setup@zram0.service >/dev/null 2>&1 || true
 # Hyprland overrides (Omarchy 4.5 uses a Lua config): ~/.config/hypr/gts7xl.lua, required last.
 h=$R/home/$U/.config/hypr
-install -D -m644 "$f/hypr-gts7xl.lua" "$h/gts7xl.lua"
-grep -q 'require("hypr.gts7xl")' "$h/hyprland.lua" ||
-	printf '\n-- gts7xl device overrides (keep last)\nrequire("hypr.gts7xl")\n' >> "$h/hyprland.lua"
-chroot "$R" chown -R "$U:$U" "/home/$U/.config/hypr"
+if [ "$omarchy" = 1 ]; then
+	install -D -m644 "$f/hypr-gts7xl.lua" "$h/gts7xl.lua"
+	grep -q 'require("hypr.gts7xl")' "$h/hyprland.lua" ||
+		printf '\n-- gts7xl device overrides (keep last)\nrequire("hypr.gts7xl")\n' >> "$h/hyprland.lua"
+	chroot "$R" chown -R "$U:$U" "/home/$U/.config/hypr"
+fi
+# Plasma (if installed): the power key is ours (powerkey service), no lock, no idle suspend.
+if [ -d "$R/usr/share/plasma" ]; then
+	for c in powerdevilrc kscreenlockerrc kwinrc; do inst 644 "plasma-$c" "etc/xdg/$c"; done
+fi
 # GNOME (if installed): dconf defaults, no squeekboard/fcitx5 there (GNOME's own OSK).
 if [ -d "$R/usr/share/gnome-shell" ]; then
 	inst 644 gnome-dconf-gts7xl etc/dconf/db/local.d/00-gts7xl
