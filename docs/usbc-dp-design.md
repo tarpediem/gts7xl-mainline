@@ -46,6 +46,17 @@ A hub with HDMI, an internal SSD and USB-C PD input.
   the firmware does not do on its own here. That belongs to approach B (or a `SWAP_REQUEST`,
   opcode 0x37, experiment with the owner's approval). Approach A covers unpowered adapters.
 
+## Stage 1 result (2026-11-29, kexec of r29 with the new DTB, not flashed)
+
+- `mdss_dp` alone would defer the whole display: the chain needs a bridge at its end. The
+  generic `dp-connector` (module `display_connector`) is enough for now.
+- L18A 912 mV (stock) for the PHY core, L9A 1.2 V; data lanes 0-3.
+- `card1-DP-1` appears (disconnected), DSI panel connected and enabled, nothing deferred,
+  GPU bound, Wi-Fi OK; owner: internal screen normal, OTG keyboard works.
+- Not checked: USB gadget networking with a PC.
+
+Stage 1 passed.
+
 ## Approaches
 
 | | What | For | Against |
