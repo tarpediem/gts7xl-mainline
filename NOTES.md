@@ -2224,3 +2224,6 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - image: `kde-gts7xl.img`, 12098469888 bytes, sha256 6d3369a2cc6c25e08f1d782fbacfff4ab0bc868f6da9134c7fa35fae5125262e
 - target: /dev/sda37 (PARTNAME=userdata), start byte 12693012480, 243138539520 bytes
 - result: OK, 12098469888 bytes written, read back sha256 matches
+
+## 2026-11-29T10:03:58+07:00 flash
+- BOOT: 5ec9f5f2af9e74a7ca20c8f216f57fd044b11873269f4af742a7793902221e89 build/archive/boot-shim-r31-5ec9f5f2.img
