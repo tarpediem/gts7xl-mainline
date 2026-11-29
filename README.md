@@ -61,8 +61,8 @@ On the installed kernel:
 - Hardware video decoding (Venus): H.264 and HEVC at 2800x1752.
 - Video out over USB-C (DisplayPort Alt Mode): a second screen in GNOME through an HDMI
   adapter, both plug orientations ([design](docs/usbc-dp-design.md)).
-- Audio: the four speakers (volume capped, no Samsung speaker protection) and the
-  microphones.
+- Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
+  protection is only experimental, see `tools/son-dsp.sh`) and the microphones.
 - Battery and charging (MAX77705): 80 % cap, limits below Samsung's, power-off when the
   battery is critical.
 - Sensors through the sensor DSP: screen rotation; cover magnets and buttons.
