@@ -122,7 +122,7 @@ PACKAGES=(
 	firefox moonlight-qt mpv waydroid
 	fish starship eza bat fd ripgrep fzf jq fastfetch btop git unzip man-db man-pages
 	zram-generator iio-sensor-proxy upower avahi nss-mdns cifs-utils
-	mesa vulkan-freedreno vulkan-tools linux-firmware
+	mesa vulkan-freedreno vulkan-tools linux-firmware linux-firmware-qcom
 	noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-jetbrains-mono-nerd
 	kexec-tools usbutils i2c-tools libdrm
 )
