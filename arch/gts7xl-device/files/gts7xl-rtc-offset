@@ -1,0 +1,33 @@
+#!/bin/sh
+# The PMIC RTC keeps counting while the tablet is off, but starts near 1970 and is not set (no
+# PMIC writes). Remember "wall time - RTC" and rebuild the time from it at boot, before NTP.
+# usage: gts7xl-rtc-offset load|save
+RTC=${RTC:-/sys/class/rtc/rtc0/since_epoch}
+STATE=${STATE:-/var/lib/gts7xl/rtc-offset}
+CLOCK=${CLOCK:-/var/lib/systemd/timesync/clock}
+rtc=$(cat "$RTC") || exit 0
+now=$(date +%s)
+case $1 in
+load)
+	best=$now
+	if [ -r "$STATE" ]; then
+		t=$((rtc + $(cat "$STATE")))
+		[ "$t" -gt "$best" ] && best=$t
+	fi
+	# Never earlier than the last time systemd-timesyncd recorded.
+	m=$(stat -c %Y "$CLOCK" 2>/dev/null || echo 0)
+	[ "$m" -gt "$best" ] && best=$m
+	if [ "$best" -gt "$now" ]; then date -s "@$best" >/dev/null; fi
+	;;
+save)
+	# Only from a clock that has obviously been set.
+	if [ "$now" -gt 1700000000 ]; then
+		mkdir -p "$(dirname "$STATE")" && echo $((now - rtc)) >"$STATE"
+	fi
+	;;
+*)
+	echo "usage: $0 load|save" >&2
+	exit 2
+	;;
+esac
+exit 0

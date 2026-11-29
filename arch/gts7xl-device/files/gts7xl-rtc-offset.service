@@ -1,0 +1,19 @@
+[Unit]
+Description=Restore the time from the PMIC RTC counter
+DefaultDependencies=no
+# After the RTC driver, whose hctosys sets the clock back to 1970.
+Wants=dev-rtc0.device
+After=dev-rtc0.device local-fs.target
+Before=time-set.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The driver sets the clock from the RTC right after announcing the device.
+ExecStartPre=/usr/bin/sleep 1
+ExecStart=/usr/lib/gts7xl/gts7xl-rtc-offset load
+ExecStop=/usr/lib/gts7xl/gts7xl-rtc-offset save
+
+[Install]
+WantedBy=sysinit.target

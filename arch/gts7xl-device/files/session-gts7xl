@@ -1,0 +1,16 @@
+#!/bin/bash
+# Switch the autologin session, for the next boot (reboot the tablet afterwards:
+# restarting SDDM alone leaves the previous session running).
+# usage: session-gts7xl tablette|bureau
+# Plasma Mobile leaves the desktop panel 18 px high: put it back before returning.
+fix_panel() {
+	kwriteconfig6 --file plasmashellrc --group PlasmaViews --group 'Panel 2' --group Defaults --key thickness 44
+	kwriteconfig6 --file plasmashellrc --group PlasmaViews --group 'Panel 2' --key floating 1
+}
+case ${1:-} in
+tablette) s=plasma-mobile ;;
+bureau) s=plasma; fix_panel ;;
+*) echo "usage: session-gts7xl tablette|bureau" >&2; exit 2 ;;
+esac
+f=$(grep -rl '^Session=' /etc/sddm.conf.d/ | head -1)
+sudo sed -i "s/^Session=.*/Session=$s/" "$f" && echo "session $s au prochain demarrage : sudo reboot"

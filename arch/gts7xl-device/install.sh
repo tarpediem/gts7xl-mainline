@@ -24,6 +24,12 @@ inst 644 60-gts7xl-speaker-protection.conf usr/share/pipewire/pipewire.conf.d/60
 inst 755 gts7xl-firstboot usr/lib/gts7xl/gts7xl-firstboot
 inst 644 gts7xl-firstboot.service usr/lib/systemd/system/gts7xl-firstboot.service
 inst 755 gts7xl-osk usr/bin/gts7xl-osk
+inst 755 session-gts7xl usr/bin/session-gts7xl
+inst 755 gts7xl-rtc-offset usr/lib/gts7xl/gts7xl-rtc-offset
+inst 644 81-gts7xl-rtc.rules etc/udev/rules.d/81-gts7xl-rtc.rules
+for u in gts7xl-rtc-offset.service gts7xl-rtc-offset-save.service gts7xl-rtc-offset-save.timer; do
+	inst 644 "$u" "usr/lib/systemd/system/$u"
+done
 inst 644 70-bt-keyboard-esc.hwdb etc/udev/hwdb.d/70-bt-keyboard-esc.hwdb
 inst 644 90-gts7xl-udisks-ignore.rules etc/udev/rules.d/90-gts7xl-udisks-ignore.rules
 # Same-named files in /etc/binfmt.d mask qemu-user-static-binfmt's ARM32 entries.
@@ -62,6 +68,7 @@ grep -q "poubelle" "$R/etc/hosts" 2>/dev/null || printf "127.0.0.1\tlocalhost\n:
 chroot "$R" systemd-hwdb update
 ln -sfn /usr/share/zoneinfo/Asia/Bangkok "$R/etc/localtime"
 chroot "$R" systemctl enable systemd-timesyncd.service >/dev/null 2>&1 || true
+chroot "$R" systemctl enable gts7xl-rtc-offset.service gts7xl-rtc-offset-save.timer >/dev/null
 chroot "$R" systemctl enable gts7xl-bt-addr.service gts7xl-powerkey.service gts7xl-firstboot.service >/dev/null
 # kernel-modules-hook's linux-modules-cleanup.service deletes every /usr/lib/modules/<rel>
 # not owned by a package and not the running kernel, at each boot: it wiped the BOOT (r20) and

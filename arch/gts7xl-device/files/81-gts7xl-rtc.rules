@@ -1,0 +1,2 @@
+# systemd only creates dev-rtc0.device (which gts7xl-rtc-offset.service waits for) if tagged.
+SUBSYSTEM=="rtc", KERNEL=="rtc0", TAG+="systemd"

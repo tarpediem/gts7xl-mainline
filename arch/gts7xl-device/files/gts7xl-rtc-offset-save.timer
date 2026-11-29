@@ -1,0 +1,9 @@
+[Unit]
+Description=Save the PMIC RTC offset regularly (in case of a hard power-off)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

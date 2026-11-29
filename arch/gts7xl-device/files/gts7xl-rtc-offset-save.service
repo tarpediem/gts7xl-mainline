@@ -1,0 +1,6 @@
+[Unit]
+Description=Save the PMIC RTC offset
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gts7xl/gts7xl-rtc-offset save
