@@ -89,7 +89,8 @@ if [ -d "$R/usr/share/plasma" ]; then
 	for c in powerdevilrc kscreenlockerrc kwinrc; do inst 644 "plasma-$c" "etc/xdg/$c"; done
 fi
 # GNOME (if installed): dconf defaults, no squeekboard/fcitx5 there (GNOME's own OSK).
-if [ -d "$R/usr/share/gnome-shell" ]; then
+# The binary, not /usr/share/gnome-shell: KDE applications ship search providers there.
+if [ -x "$R/usr/bin/gnome-shell" ]; then
 	inst 644 gnome-dconf-gts7xl etc/dconf/db/local.d/00-gts7xl
 	inst 644 dconf-profile-user etc/dconf/profile/user
 	chroot "$R" dconf update

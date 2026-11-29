@@ -8,8 +8,10 @@ pid=$(pgrep -x kwin_wayland | head -n1)
 if [ -n "$pid" ]; then
 	uid=$(stat -c %u /proc/"$pid")
 	state=on; [ "$1" = off ] && state=off
+	sock=$(ls /run/user/"$uid"/wayland-? 2>/dev/null | head -n1)
+	[ -n "$sock" ] || exit 0
 	exec runuser -u "$(id -nu "$uid")" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
-		WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+		WAYLAND_DISPLAY="${sock##*/}" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
 		kscreen-doctor --dpms "$state"
 fi
 pid=$(pgrep -x gnome-shell | head -n1)
