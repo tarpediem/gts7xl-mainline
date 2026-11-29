@@ -73,10 +73,12 @@ On the installed kernel:
 
 - Rear camera: detected and powered, no picture yet.
 - Compass reads values; the light sensor is not found.
+- Video out over USB-C (DisplayPort Alt Mode): 4K picture through an HDMI adapter, on a test
+  kernel booted with kexec, not flashed yet ([design](docs/usbc-dp-design.md)).
 
 ## Not yet
 
-- Video out over USB-C, 9 V fast charging (USB Power Delivery).
+- 9 V fast charging (USB Power Delivery); video through a powered USB-C dock.
 - Front and ultra-wide cameras (no Linux driver for those sensors).
 - 5G modem, fingerprint reader.
 - Sending the patches upstream.

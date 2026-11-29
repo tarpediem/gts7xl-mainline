@@ -92,6 +92,18 @@ SVIDs+Modes seen -> check ff01 and pin C -> Enter Mode -> DP Status -> Configure
 mux -> HPD from Attention / Status. Detach undoes everything. Pin C only; no replug, no DP
 (e.g. adapter already entered before a kernel restart: replug).
 
+## Stage 3 result (2026-11-29, kexec of r30, not flashed; HDMI adapter + monitor)
+
+- PS5169 answers (chip ID 69 87); nothing deferred; internal panel, charging, Wi-Fi OK.
+- Plugging the adapter: VBUS on, Enter Mode, "4 lanes, flipped plug" (CC status 0x8a), HPD
+  high about 7 s after the attach; `card1-DP-1` connected, 3840x2160 active, owner sees a
+  picture.
+- HPD went low then high twice within 30 s (not explained yet).
+- On battery the tablet draws about 1.4 A with the adapter and both screens.
+
+To check: unplug/replug, normal plug orientation, suspend, boot with the adapter in, the
+desktop after a real flash (no GPU under kexec).
+
 ## Approaches
 
 | | What | For | Against |
