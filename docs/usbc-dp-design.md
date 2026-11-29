@@ -109,6 +109,9 @@ status 0x4a, "normal plug", AUX select low): same sequence, `card1-DP-1` connect
 first try, no fallback). 2 x 5.4 Gbit/s fits 4K30, 1440p60 or 1080p120. A 4-lane adapter would
 be needed to verify 4K60.
 
+On the flashed BOOT (r30): GNOME extends onto the TV (gdctl: DSI-1 and DP-1, two logical
+monitors), 1920x1080 at 120 Hz; the GPU comes up. On battery about 1.5 A with both screens.
+
 To check: suspend, boot with the adapter in, the
 desktop after a real flash (no GPU under kexec).
 

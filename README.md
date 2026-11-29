@@ -59,6 +59,8 @@ On the installed kernel:
 - Wi-Fi 6 and Bluetooth (QCA6390).
 - GPU Adreno 650: OpenGL ES and Vulkan through Mesa (freedreno, turnip).
 - Hardware video decoding (Venus): H.264 and HEVC at 2800x1752.
+- Video out over USB-C (DisplayPort Alt Mode): a second screen in GNOME through an HDMI
+  adapter, both plug orientations ([design](docs/usbc-dp-design.md)).
 - Audio: the four speakers (volume capped, no Samsung speaker protection) and the
   microphones.
 - Battery and charging (MAX77705): 80 % cap, limits below Samsung's, power-off when the
@@ -73,8 +75,6 @@ On the installed kernel:
 
 - Rear camera: detected and powered, no picture yet.
 - Compass reads values; the light sensor is not found.
-- Video out over USB-C (DisplayPort Alt Mode): 4K picture through an HDMI adapter, on a test
-  kernel booted with kexec, not flashed yet ([design](docs/usbc-dp-design.md)).
 
 ## Not yet
 
