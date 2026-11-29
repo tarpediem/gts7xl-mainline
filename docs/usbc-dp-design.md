@@ -104,6 +104,11 @@ mux -> HPD from Attention / Status. Detach undoes everything. Pin C only; no rep
 Unplug: VBUS off, HPD low, lanes released, DSI unaffected. Replug the other way round (CC
 status 0x4a, "normal plug", AUX select low): same sequence, `card1-DP-1` connected again.
 
+4K at 30 Hz only with this adapter (TV accepts 4K60): DPCD 1.4, HBR2, but the adapter reports
+2 lanes (`max_lanes=4` on our side, `lane_count=2` after reading it; both lanes train on the
+first try, no fallback). 2 x 5.4 Gbit/s fits 4K30, 1440p60 or 1080p120. A 4-lane adapter would
+be needed to verify 4K60.
+
 To check: suspend, boot with the adapter in, the
 desktop after a real flash (no GPU under kexec).
 
