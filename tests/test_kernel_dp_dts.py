@@ -1,6 +1,6 @@
 # tests/test_kernel_dp_dts.py
-"""USB-C DisplayPort, stage 1 (docs/usbc-dp-design.md): the DT chain DPU -> DP -> QMP combo
-PHY -> connector must be complete (a missing end defers the whole display), with the stock
+"""USB-C DisplayPort (docs/usbc-dp-design.md): the DT chain DPU -> DP -> QMP combo
+PHY -> redriver -> connector must be complete (a missing end defers the whole display), with the stock
 voltages."""
 import re
 from pathlib import Path
@@ -31,14 +31,29 @@ def test_combo_phy_supplies():
 
 
 def test_display_chain_is_complete():
+    """DPU -> DP -> QMP combo PHY -> redriver -> connector, both directions of every link."""
     src = DTS.read_text()
     assert 'status = "okay";' in block(src, "&mdss_dp")
     assert "remote-endpoint = <&usb_1_qmpphy_dp_in>;" in block(src, "&mdss_dp_out")
     assert "remote-endpoint = <&mdss_dp_out>;" in block(src, "&usb_1_qmpphy_dp_in")
-    assert "remote-endpoint = <&usbc_dp_con_in>;" in block(src, "&usb_1_qmpphy_out")
-    con = block(src, "usbc-dp-connector")
-    assert 'compatible = "dp-connector";' in con
-    assert "remote-endpoint = <&usb_1_qmpphy_out>;" in con
+    assert "remote-endpoint = <&ps5169_in>;" in block(src, "&usb_1_qmpphy_out")
+    assert "remote-endpoint = <&usb_1_qmpphy_out>;" in block(src, "ps5169_in: endpoint")
+    assert "remote-endpoint = <&usbc_con_ss>;" in block(src, "ps5169_out: endpoint")
+    assert "remote-endpoint = <&ps5169_out>;" in block(src, "usbc_con_ss: endpoint")
+    assert 'compatible = "usb-c-connector";' in block(src, "connector")
+    assert "usbc-dp-connector" not in src
+
+
+def test_redriver_and_aux_switch_use_the_stock_gpios():
+    src = DTS.read_text()
+    redriver = block(src, "typec-mux@28")
+    assert 'compatible = "parade,ps5169";' in redriver
+    assert "enable-gpios = <&tlmm 8 GPIO_ACTIVE_HIGH>;" in redriver
+    sbu = block(src, "usb-sbu-mux")
+    assert 'compatible = "gpio-sbu-mux";' in sbu
+    assert "enable-gpios = <&tlmm 10 GPIO_ACTIVE_LOW>;" in sbu
+    assert "select-gpios = <&tlmm 47 GPIO_ACTIVE_HIGH>;" in sbu
+    assert "remote-endpoint = <&usb_sbu_mux_in>;" in block(src, "usbc_con_sbu: endpoint")
 
 
 def test_usb2_path_unchanged():

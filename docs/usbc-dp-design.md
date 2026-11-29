@@ -70,6 +70,28 @@ Stage 1 passed.
 Stage 2 passed: the whole USB-C side works. Stage 3 needs the driver to turn these into PHY
 orientation/mux settings and `drm_aux_hpd_bridge_notify`.
 
+## Stage 3 design (2026-11-29)
+
+Found while reading the stock tree (`reference/live/live.dts`): two parts sit between the SoC and
+the connector that the first proposal missed.
+
+| Part | Stock | Mainline |
+|---|---|---|
+| PS5169 redriver on the SuperSpeed lanes, i2c14 0x28, enable tlmm 8 | `drivers/redriver/ps5169.c` | new `drivers/usb/typec/mux/ps5169.c`, modelled on `ptn36502.c`, register values from stock (gts7xl tuning 0x52=0x30, 0x5e=0x06) |
+| AUX (SBU) switch: enable tlmm 10 active low, select tlmm 47 (high = flipped) | `dp_power.c` | existing `gpio-sbu-mux` |
+
+Orientation: CC_STATUS0 bits 7:6 (1 = CC1, normal; 2 = CC2, flipped). Stock reads tlmm 65
+instead; to compare on hardware.
+
+Graph: `mdss_dp` -> `usb_1_qmpphy` -> PS5169 -> connector (child of charger@69, the HPD bridge);
+connector SBU port -> `gpio-sbu-mux`.
+
+Altmode logic: a pure state machine (`max77705_dp_sm.h`, tested on the host) and the glue
+(`max77705_dp.c`), polled with the CC state once a second while we are the source:
+SVIDs+Modes seen -> check ff01 and pin C -> Enter Mode -> DP Status -> Configure -> switch and
+mux -> HPD from Attention / Status. Detach undoes everything. Pin C only; no replug, no DP
+(e.g. adapter already entered before a kernel restart: replug).
+
 ## Approaches
 
 | | What | For | Against |

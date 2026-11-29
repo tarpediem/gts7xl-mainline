@@ -262,8 +262,10 @@ def test_usbc_source_setup_is_explicit_and_ordered():
     alt = setup.index("MAX77705_USBC_OP_SET_ALTERNATEMODE, mode")
     assert auto_off < alt
     assert "if (ret)\n\t\treturn ret;" in setup[auto_off:alt]
+    xfer = _fn(src, "max77705_usbc_xfer", ret="int ")
+    assert "MAX77705_USBC_REG_OPCODE_RESP" in xfer and "!= opcode" in xfer
     cmd = _fn(src, "max77705_usbc_cmd", ret="static int ")
-    assert "MAX77705_USBC_REG_OPCODE_RESP" in cmd and "!= opcode" in cmd
+    assert "max77705_usbc_xfer(chg, opcode, &val, 1, NULL, 0)" in cmd
     store = _fn(src, "usbc_source_mode_store", ret="static ssize_t ")
     assert "mode != 1 && mode != 3" in store
     assert "max77705_usbc_source_setup(chg, mode)" in store
@@ -295,8 +297,31 @@ def test_usbc_data_switch_closed_on_source_attach():
     assert "chg->usbc_source_mode &&" in work[:com]
 
 
-def test_dts_asks_for_usbc_source_mode_1():
+def test_video_sends_only_the_approved_mailbox_commands():
+    """GET_VDM_RESP reads; SET_VDM_REQ carries only Enter Mode and Configure (pin C), the bytes
+    checked by hand on the adapter (docs/usbc-dp-design.md, stage 2)."""
+    dp = CHG.with_name("max77705_dp.c").read_text()
+    assert dict(re.findall(r"#define MAX77705_DP_OP_(\w+)\s+(0x\w+)", dp)) == {
+        "SET_VDM_REQ": "0x48", "GET_VDM_RESP": "0x4b"}
+    assert dp.count("max77705_usbc_xfer(") == 3
+    assert "{ 0x09, 0x04, 0x81, 0x01, 0xff };" in dp
+    assert "0x0a, 0x11, 0x81, 0x01, 0xff, 0x06, 0x04, 0x00, 0x00," in dp
+    assert "i2c_smbus_write" not in dp and "I2C_SMBUS_WRITE" not in dp
+
+
+@needs_linux
+def test_charging_does_not_depend_on_video():
+    src = CHG.read_text()
+    after = src[src.index("ret = max77705_dp_init(chg);"):]
+    assert after.split("\n", 3)[1].strip() == "if (ret)"
+    assert "dev_warn(dev, \"no video output" in after.split("\n", 3)[2]
+    work = _fn(src, "max77705_usbc_work", ret="static void ")
+    assert "chg->cc_stat == MAX77705_CC_CCSTAT_SOURCE && raw == chg->cc_stat)\n" in work
+    assert "max77705_dp_disconnect(chg);" in work
+
+
+def test_dts_asks_for_usbc_source_mode_3():
     dts = LINUX / "arch" / "arm64" / "boot" / "dts" / "qcom" / "sm8250-samsung-gts7xl.dts"
     if not dts.exists():
         pytest.skip("needs the linux/ checkout")
-    assert "maxim,usbc-source-mode = <1>;" in dts.read_text()
+    assert "maxim,usbc-source-mode = <3>;" in dts.read_text()
