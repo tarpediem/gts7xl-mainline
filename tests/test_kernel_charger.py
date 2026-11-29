@@ -86,13 +86,13 @@ def test_dts_dcp_limit_within_stock():
 def test_dcp_charge_current_only_on_positive_detection():
     src = CHG.read_text()
     body = re.search(r"static unsigned int max77705_cable_charge_current\(.*?\n}\n", src, re.S).group(0)
-    # 1.5 A only when online, configured and BC1.2 says DCP; the battery's value otherwise
+    # 2.1 A only when online, configured and BC1.2 says DCP; the battery's value otherwise
     assert "online && chg->cc_dcp_ua" in body
     assert "== POWER_SUPPLY_USB_TYPE_DCP" in body
     assert body.count("return chg->cc_dcp_ua;") == 1
     assert body.rstrip().endswith("return chg->cc_sdp_ua;\n}")
     # hard ceiling, a larger DT value is dropped (0 = not used)
-    assert "#define MAX77705_CC_DCP_CEIL_UA	1500000" in src
+    assert "#define MAX77705_CC_DCP_CEIL_UA	2100000" in src
     assert "chg->cc_dcp_ua > MAX77705_CC_DCP_CEIL_UA" in src
     assert "chg->cc_dcp_ua = 0;" in src
 
@@ -118,7 +118,7 @@ def test_dts_dcp_charge_current_within_stock():
     stock = re.search(r"default_charging_current = <(0x\w+)>;",
                       (ROOT / "reference" / "stock-overlay-01-id0-rev0.dts").read_text())
     assert stock and int(stock.group(1), 16) == 2100
-    assert m and int(m.group(1)) <= 1500000 <= 2100 * 1000
+    assert m and int(m.group(1)) <= 2100 * 1000
     # every other cable keeps the battery's 450 mA
     assert re.search(r"constant-charge-current-max-microamp = <450000>;", text)
 
