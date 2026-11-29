@@ -116,7 +116,7 @@ PACKAGES=(
 	pipewire pipewire-alsa pipewire-pulse wireplumber rtkit alsa-utils
 	plasma-desktop plasma-workspace plasma-nm plasma-pa bluedevil kscreen powerdevil
 	tuned-ppd kde-gtk-config breeze-gtk sddm sddm-kcm xdg-desktop-portal-kde
-	kwallet-pam plasma-systemmonitor kinfocenter discover plasma-keyboard
+	kwallet-pam plasma-systemmonitor kinfocenter discover plasma-keyboard plasma-mobile
 	konsole dolphin ark kate gwenview okular spectacle filelight kdeconnect
 	flatpak fuse2 fuse3
 	firefox moonlight-qt mpv waydroid
