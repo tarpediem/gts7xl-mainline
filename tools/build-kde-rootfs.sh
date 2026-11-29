@@ -113,7 +113,7 @@ stage() {
 
 PACKAGES=(
 	base base-devel sudo openssh networkmanager bluez bluez-utils ufw tailscale
-	pipewire pipewire-alsa pipewire-pulse wireplumber alsa-utils
+	pipewire pipewire-alsa pipewire-pulse wireplumber rtkit alsa-utils
 	plasma-desktop plasma-workspace plasma-nm plasma-pa bluedevil kscreen powerdevil
 	tuned-ppd kde-gtk-config breeze-gtk sddm sddm-kcm xdg-desktop-portal-kde
 	kwallet-pam plasma-systemmonitor kinfocenter discover plasma-keyboard
