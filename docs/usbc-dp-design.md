@@ -1,0 +1,65 @@
+# USB-C video out (DisplayPort Alt Mode) on gts7xl
+
+Status: proposal, 2026-11-29. Nothing of it is implemented. Goal: plug a USB-C to HDMI (or DP)
+adapter and get a second screen in GNOME; unplug and it goes away.
+
+## What we know
+
+- Hardware probe (BOOT r29, `usbc_source_mode` 3, USB-C to HDMI adapter): the MAX77705
+  firmware does Discover Identity, SVIDs and Modes by itself (VDM_INT 0x07), attaches as
+  source, and our 5 V output powers the adapter. The replies were not read yet, so SVID
+  0xff01 (DisplayPort) and the pin assignments are not confirmed.
+- Stock: the kernel reads each reply with `GET_VDM_RESP` (0x4b) and sends Enter Mode, DP
+  Status and DP Configure with `SET_VDM_REQ` (0x48) (vendor `max77705_alternate.c`). VDM_INT
+  (0x05) bits 0-3: identity, SVIDs, modes, enter mode; PD_INT (0x04) bits 2-4: DP status,
+  configure, attention (hot plug).
+- Kernel (7.3.4): `CONFIG_DRM_MSM_DP`, `PHY_QCOM_QMP_COMBO`, `TYPEC`, `DRM_AUX_HPD_BRIDGE` are
+  on. The combo PHY registers a typec switch and mux. `sm8250.dtsi` has `usb_1_qmpphy`
+  (`orientation-switch`) and `mdss_dp`; the board enables neither and runs USB 2 only.
+- Mainline reference for "firmware does PD, the kernel glues the display":
+  `drivers/soc/qcom/pmic_glink_altmode.c` (`typec_switch_set`, `typec_mux_set`,
+  `drm_aux_hpd_bridge_notify`).
+
+## Approaches
+
+| | What | For | Against |
+|---|---|---|---|
+| **A (recommended)** | A small driver next to the charger driver, modelled on `pmic_glink_altmode`: talks VDM through the mailbox, drives the PHY switch/mux and the HPD bridge | Smallest path to a picture; no typec port class needed | Board-specific; would be rewritten for upstream |
+| B | The full typec port driver of `max77705-usbc-pd-design.md` section 3, with the DisplayPort altmode class | Upstreamable; also the base for 9 V PD | Much larger before anything shows |
+
+Proposal: A first, to prove the display path; B later if it is worth upstreaming.
+
+## Stages (each ends with a check; stop if it fails)
+
+0. **Read the replies** (`GET_VDM_RESP`, from user space, nothing configured): SVID 0xff01 and
+   pin assignments. Check: the adapter offers DisplayPort. Owner: plug the adapter.
+1. **DT and PHY**: enable `usb_1_qmpphy` (orientation-switch, mode-switch) and `mdss_dp` with
+   the graph to a connector node. Check on a test boot: panel, touch, **USB gadget networking
+   and OTG keyboard still work** (this is the debug path), no new errors.
+2. **Enter Mode + Configure by hand** (mailbox `SET_VDM_REQ`; new writes, owner approval).
+   Check: the firmware reports Enter Mode and DP Configure done.
+3. **Driver**: on attach: orientation -> switch; enter mode, status, configure -> mux (DP pin
+   assignment); HPD from DP status/attention -> `drm_aux_hpd_bridge_notify`; detach undoes
+   everything. Check: `modetest` shows a connected DP connector with modes.
+4. **Desktop**: GNOME shows the second screen; plug/unplug several times; suspend with the
+   adapter plugged; battery drain noted (the adapter is powered from the battery).
+5. Tests for the guards, package r30, owner flash, README/site.
+
+## Risks
+
+- Stage 1 changes the USB PHY that the debug network and OTG use. Test by kexec first; RECOVERY
+  (r15) stays as the fallback for a flash.
+- Display tests under kexec are unreliable (the GPU does not survive kexec): stages 3-4 may
+  need a flashed BOOT.
+- The internal DSI panel shares the display controller; a mistake can blank the tablet screen
+  until reboot.
+- An HDMI adapter usually takes all four lanes (no USB 3 at the same time).
+- Unknown: whether the firmware accepts our Enter Mode, and orientation handling with CCPinStat.
+
+No time estimate: stages 1 and 3 are new ground for this port.
+
+## Writes that need the owner's approval
+
+`SET_VDM_REQ` (0x48): Discover replies are read-only; Enter Mode, DP Status and DP Configure
+are new writes to the USB-C firmware (E8 in `max77705-usbc-pd-design.md`). No PMIC charger
+register is touched beyond what r29 already does.

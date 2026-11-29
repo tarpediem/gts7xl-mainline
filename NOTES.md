@@ -2210,3 +2210,9 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - `GTS7XL_SHORT=suspend` (drop-in on the tablet, set by `install.sh`): short press with the screen on blanks at once and suspends; screen dark or just woken: screen on. Initramfs/console keep the toggle. Hyprland bind now only turns the panel on.
 - Every suspend waited 15 s: `gsd-power` holds a delay lock while GNOME tries to lock the screen, which cannot work under SDDM. `logind-sleep.conf` (`InhibitDelayMaxSec=2`). The screen does not lock on resume (it never did here).
 - Owner: "Nickel".
+
+## USB-C video feasibility probe (2026-11-29, BOOT r29, USB-C to HDMI adapter)
+
+- `usbc_source_mode` 1 -> 3 (source + vendor messages, E3b), then the adapter plugged (no charger), `tools/usbc-dp-probe.sh 20`.
+- CCStat source, role host, 5 V output on by itself; **VDM_INT = 0x07: Discover Identity, SVIDs and Modes all done by the firmware**. Enter Mode / DP Status / Configure not seen (stock sends Enter Mode and DP Configure from the kernel, mailbox SET_VDM_REQ, not sent here). The SVIDs/modes themselves were not read, so "DisplayPort" is not yet confirmed from the replies.
+- Next: read the discovery replies (SVID 0xff01, pin assignments), then design the typec/altmode driver + QMP DP PHY + DP DTS. Nothing displayed yet.
