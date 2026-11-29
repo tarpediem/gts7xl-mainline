@@ -32,6 +32,20 @@ VDM header (LE), VDOs`.
 
 Stage 0 passed.
 
+## Hub with PD charging (2026-11-29, read only)
+
+A hub with HDMI, an internal SSD and USB-C PD input.
+
+- Hub alone: we are the source (CCStat 2), USB 2 hubs enumerate, DisplayPort offered with pin
+  assignments **C and D** (D = 2 DP lanes + USB 3). Draws about 1.9 A from the battery. The SSD
+  did not appear (not investigated: possibly wired to the USB 3 side only, or power).
+- Charger plugged into the hub (before the hub into the tablet): we are the **sink** (CCStat 1),
+  USB role device, **no USB devices and no discovery at all** (replies all zero), so no video
+  either. Input limit 3000 mA (Type-C), but charge current stays 450 mA because BC reads SDP.
+- So a powered dock needs a PD data-role swap (we stay sink, become USB host and DFP), which
+  the firmware does not do on its own here. That belongs to approach B (or a `SWAP_REQUEST`,
+  opcode 0x37, experiment with the owner's approval). Approach A covers unpowered adapters.
+
 ## Approaches
 
 | | What | For | Against |
