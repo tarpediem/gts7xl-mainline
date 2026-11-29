@@ -57,6 +57,19 @@ A hub with HDMI, an internal SSD and USB-C PD input.
 
 Stage 1 passed.
 
+## Stage 2 result (2026-11-29, BOOT r29, USB-C to HDMI adapter + monitor, by hand)
+
+`tools/usbc-dp-enter.sh` (`SET_VDM_REQ` 0x48, bytes as the vendor), owner approved:
+
+- Enter Mode `09 04 81 01 ff` -> ACK (reply 0x04 header 0xff018144), VDM_INT bit 3; the
+  firmware asks DP Status by itself: VDO 0x0a (UFP_D connected, adapter enabled), PD_INT bit 2.
+- DP Configure `0a 11 81 01 ff 06 04 00 00` (UFP_U as UFP_D, DP 1.3, pin C) -> ACK (reply
+  0x11), PD_INT bit 3.
+- Attention right after (PD_INT bit 4), reply 0x06 VDO 0x018a: **HPD high**, IRQ_HPD set.
+
+Stage 2 passed: the whole USB-C side works. Stage 3 needs the driver to turn these into PHY
+orientation/mux settings and `drm_aux_hpd_bridge_notify`.
+
 ## Approaches
 
 | | What | For | Against |
