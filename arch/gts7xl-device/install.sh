@@ -54,6 +54,7 @@ inst 644 logind-lid.conf etc/systemd/logind.conf.d/40-gts7xl-lid.conf
 inst 644 logind-sleep.conf etc/systemd/logind.conf.d/90-gts7xl-sleep.conf
 inst 644 upower-gts7xl.conf etc/UPower/UPower.conf.d/60-gts7xl.conf
 inst 644 79-gts7xl-sensors.rules etc/udev/rules.d/79-gts7xl-sensors.rules
+inst 644 82-gts7xl-pen-touch.rules etc/udev/rules.d/82-gts7xl-pen-touch.rules
 inst 644 80-gts7xl-otg.rules etc/udev/rules.d/80-gts7xl-otg.rules
 inst 644 kmscon.conf etc/kmscon/kmscon.conf
 # kmscon on the text VTs (tty2+, logind autovt); SDDM/Hyprland keep tty1.

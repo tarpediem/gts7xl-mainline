@@ -1,0 +1,4 @@
+# Palm rejection: libinput ignores the touchscreen while the pen is near only if both devices
+# are in the same device group (they sit on different I2C buses, so it cannot tell by itself).
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="STM FTS1BA90A Touchscreen", ENV{LIBINPUT_DEVICE_GROUP}="gts7xl-screen"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Wacom W90xx pen", ENV{LIBINPUT_DEVICE_GROUP}="gts7xl-screen"
