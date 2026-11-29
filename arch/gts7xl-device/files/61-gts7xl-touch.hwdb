@@ -1,0 +1,8 @@
+# The touch controller driver declares no axis resolution, so libinput takes the panel for 2.8 m
+# wide and the pen's palm-rejection zone (in mm) never covers a resting hand.
+# 2800x1752 on 267x167 mm: about 10.5 units/mm (integer resolutions only).
+evdev:name:STM FTS1BA90A Touchscreen:*
+ EVDEV_ABS_00=::10
+ EVDEV_ABS_01=::10
+ EVDEV_ABS_35=::10
+ EVDEV_ABS_36=::10
