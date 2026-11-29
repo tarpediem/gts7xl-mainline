@@ -20,6 +20,18 @@ adapter and get a second screen in GNOME; unplug and it goes away.
   `drivers/soc/qcom/pmic_glink_altmode.c` (`typec_switch_set`, `typec_mux_set`,
   `drm_aux_hpd_bridge_notify`).
 
+## Stage 0 result (2026-11-29, USB-C to HDMI adapter, read only)
+
+Mailbox `0x4b <id>` (id 1 identity, 2 SVIDs, 3 modes); reply at 0x51 is `0x4b, id, 2 bytes,
+VDM header (LE), VDOs`.
+
+- Identity: ACK (header 0xff008041), USB VID 0x0b05, PID 0x2003, modal operation supported.
+- SVIDs: ACK (0xff008042), **0xff01 = DisplayPort**, no other SVID.
+- Modes: ACK (0xff018043), capability 0x00000405: UFP_D, plug, signalling up to HBR3,
+  **pin assignment C** (4 DP lanes, no USB 3 at the same time).
+
+Stage 0 passed.
+
 ## Approaches
 
 | | What | For | Against |
