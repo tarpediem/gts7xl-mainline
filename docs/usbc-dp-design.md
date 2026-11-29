@@ -101,7 +101,10 @@ mux -> HPD from Attention / Status. Detach undoes everything. Pin C only; no rep
 - HPD went low then high twice within 30 s (not explained yet).
 - On battery the tablet draws about 1.4 A with the adapter and both screens.
 
-To check: unplug/replug, normal plug orientation, suspend, boot with the adapter in, the
+Unplug: VBUS off, HPD low, lanes released, DSI unaffected. Replug the other way round (CC
+status 0x4a, "normal plug", AUX select low): same sequence, `card1-DP-1` connected again.
+
+To check: suspend, boot with the adapter in, the
 desktop after a real flash (no GPU under kexec).
 
 ## Approaches
