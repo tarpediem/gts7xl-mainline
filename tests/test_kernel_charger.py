@@ -265,7 +265,7 @@ def test_usbc_source_setup_is_explicit_and_ordered():
     xfer = _fn(src, "max77705_usbc_xfer", ret="int ")
     assert "MAX77705_USBC_REG_OPCODE_RESP" in xfer and "!= opcode" in xfer
     cmd = _fn(src, "max77705_usbc_cmd", ret="static int ")
-    assert "max77705_usbc_xfer(chg, opcode, &val, 1, NULL, 0)" in cmd
+    assert "max77705_usbc_xfer(chg, opcode, &val, 1, NULL, 0, MAX77705_USBC_CMD_WAIT_MS)" in cmd
     store = _fn(src, "usbc_source_mode_store", ret="static ssize_t ")
     assert "mode != 1 && mode != 3" in store
     assert "max77705_usbc_source_setup(chg, mode)" in store
@@ -315,9 +315,22 @@ def test_charging_does_not_depend_on_video():
     after = src[src.index("ret = max77705_dp_init(chg);"):]
     assert after.split("\n", 3)[1].strip() == "if (ret)"
     assert "dev_warn(dev, \"no video output" in after.split("\n", 3)[2]
+    # the charger only takes note; mailbox work and hot plug run in video's own work item
     work = _fn(src, "max77705_usbc_work", ret="static void ")
-    assert "chg->cc_stat == MAX77705_CC_CCSTAT_SOURCE && raw == chg->cc_stat)\n" in work
-    assert "max77705_dp_disconnect(chg);" in work
+    note = work[work.index("max77705_dp_set_attached(chg,"):]
+    assert "raw == chg->cc_stat && !chg->boost_fault);" in note
+    assert src.count("max77705_dp_") == 3  # init, set_attached, release
+
+
+@needs_linux
+def test_video_never_takes_the_charger_lock():
+    dp = CHG.with_name("max77705_dp.c").read_text()
+    assert "chg->lock" not in dp
+    assert "system_freezable_wq" in dp and "system_wq" not in dp
+    attach = _fn(dp, "max77705_dp_set_attached", ret="void ")
+    assert "mutex_lock" not in attach and "_sync" not in attach and "msleep" not in attach
+    xfer = _fn(CHG.read_text(), "max77705_usbc_xfer", ret="int ")
+    assert "guard(mutex)(&chg->usbc_mbox);" in xfer
 
 
 def test_dts_asks_for_usbc_source_mode_3():

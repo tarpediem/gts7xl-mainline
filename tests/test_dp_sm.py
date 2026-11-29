@@ -190,10 +190,11 @@ poll 0 0x04
     assert steps[3:] == [["hpd 1"], ["hpd 0"], ["hpd 1"]]
 
 
-def test_irq_hpd_with_hpd_high_notifies_again(sm):
+def test_irq_hpd_with_hpd_high_does_not_notify_again(sm):
+    """msm_dp takes a runtime PM reference per "connected" and drops one per unplug."""
     steps = sm(ADAPTER + "poll 0x07 0\npoll 0x08 0x04\npoll 0 0x18\npoll 0 0x10\n")
     assert steps[2] == ["apply 1", "hpd 1"]
-    assert steps[3] == ["hpd 1"]
+    assert steps[3] == []
 
 
 def test_reset_undoes_once_and_allows_a_new_attach(sm):
