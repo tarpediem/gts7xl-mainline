@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Linux-7.3.4%20mainline-ff4fc3" alt="Linux 7.3.4 mainline">
   <img src="https://img.shields.io/badge/SoC-Snapdragon%20865-22d3ee" alt="Snapdragon 865">
   <img src="https://img.shields.io/badge/GPU-Adreno%20650%20%C2%B7%20freedreno-a855f7" alt="Adreno 650, freedreno">
-  <img src="https://img.shields.io/badge/userland-Omarchy%20%2B%20GNOME-facc15" alt="Omarchy and GNOME">
+  <img src="https://img.shields.io/badge/userland-Arch%20ARM%20%2B%20KDE%20Plasma-facc15" alt="Arch Linux ARM and KDE Plasma">
   <img src="https://img.shields.io/badge/license-GPL--2.0-555" alt="GPL-2.0">
 </p>
 
@@ -21,12 +21,12 @@
 </p>
 
 Mainline Linux on the Samsung Galaxy Tab S7+ 5G (SM-T976B, Qualcomm SM8250, codename
-`gts7xl`): kernel 7.3.4, Omarchy (Arch Linux ARM) with GNOME for the touch screen.
-postmarketOS was used for the bring-up.
+`gts7xl`): kernel 7.3.4, Arch Linux ARM with KDE Plasma (Plasma Mobile available).
+postmarketOS was used for the bring-up; Omarchy with GNOME came next (most photos below).
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/tablet.webp" alt="The tablet running GNOME"><br><sub>GNOME on the tablet</sub></td>
+    <td width="50%"><img src="docs/media/tablet.webp" alt="The tablet running GNOME"><br><sub>GNOME on the tablet (earlier setup)</sub></td>
     <td width="50%"><img src="docs/media/fastfetch.webp" alt="fastfetch with the RebutOS phoenix"><br><sub>fastfetch and the phoenix</sub></td>
   </tr>
   <tr>
@@ -55,15 +55,17 @@ Status: usable daily-tinkering state, still a bring-up project. Expect rough edg
 On the installed kernel:
 
 - Display: 2800x1752 OLED, DRM panel driver for the Samsung S6TUUM3 (AMSA24VU01, DSC).
-- Multi-touch (ST FTS1BA90A) and S Pen (pressure, tilt, hover, button, eraser).
+- Multi-touch (ST FTS1BA90A) and S Pen (pressure, tilt, hover, button, eraser, palm
+  rejection).
 - Wi-Fi 6 and Bluetooth (QCA6390).
 - GPU Adreno 650: OpenGL ES and Vulkan through Mesa (freedreno, turnip).
 - Hardware video decoding (Venus): H.264 and HEVC at 2800x1752.
-- Video out over USB-C (DisplayPort Alt Mode): a second screen in GNOME through an HDMI
+- Video out over USB-C (DisplayPort Alt Mode): a second screen in KDE through an HDMI
   adapter, both plug orientations ([design](docs/usbc-dp-design.md)).
+- KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).
 - Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
   protection is only experimental, see `tools/son-dsp.sh`) and the microphones.
-- Battery and charging (MAX77705): 80 % cap, limits below Samsung's, power-off when the
+- Battery and charging (MAX77705): 80 % cap, up to 2.1 A on a wall charger (within Samsung's limits), power-off when the
   battery is critical.
 - Sensors through the sensor DSP: screen rotation; cover magnets and buttons.
 - UFS storage, USB networking, Waydroid with the Play Store.
@@ -102,8 +104,9 @@ On the installed kernel:
    gts7xl-pmaports. The boot images are made with the shim in `tools/shim/` (needs the stock
    boot and recovery images from the stock firmware in `build/stock/`).
 3. Flash with `tools/flash.sh` (heimdall, Download Mode).
-4. Root filesystem on USERDATA: `docs/runbooks/rootfs-on-userdata.md`; the Omarchy image is
-   built by `tools/build-omarchy-rootfs.sh` and written with `tools/write-userdata.sh`.
+4. Root filesystem on USERDATA: `docs/runbooks/rootfs-on-userdata.md`; the Arch + KDE image
+   is built by `tools/build-kde-rootfs.sh` (the older Omarchy one by
+   `tools/build-omarchy-rootfs.sh`) and written with `tools/write-userdata.sh`.
 5. For later iterations without reflashing, see `docs/runbooks/iterate-over-usb.md`.
 
 Proprietary firmware (GPU zap shader, DSPs, video codec) comes from your own device's stock
