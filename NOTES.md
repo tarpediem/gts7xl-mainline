@@ -2216,3 +2216,11 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - `usbc_source_mode` 1 -> 3 (source + vendor messages, E3b), then the adapter plugged (no charger), `tools/usbc-dp-probe.sh 20`.
 - CCStat source, role host, 5 V output on by itself; **VDM_INT = 0x07: Discover Identity, SVIDs and Modes all done by the firmware**. Enter Mode / DP Status / Configure not seen (stock sends Enter Mode and DP Configure from the kernel, mailbox SET_VDM_REQ, not sent here). The SVIDs/modes themselves were not read, so "DisplayPort" is not yet confirmed from the replies.
 - Next: read the discovery replies (SVID 0xff01, pin assignments), then design the typec/altmode driver + QMP DP PHY + DP DTS. Nothing displayed yet.
+
+## 2026-11-29T08:01:55+07:00 flash
+- BOOT: d686d98d2c18a06136b5aaa9174c39cc0bd6e44474c07a552da7aee1c5c0b619 build/archive/boot-shim-r30-d686d98d.img
+
+## 2026-11-29T09:00:31+07:00 userdata write
+- image: `kde-gts7xl.img`, 12098469888 bytes, sha256 6d3369a2cc6c25e08f1d782fbacfff4ab0bc868f6da9134c7fa35fae5125262e
+- target: /dev/sda37 (PARTNAME=userdata), start byte 12693012480, 243138539520 bytes
+- result: OK, 12098469888 bytes written, read back sha256 matches

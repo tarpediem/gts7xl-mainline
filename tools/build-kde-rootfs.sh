@@ -115,7 +115,7 @@ PACKAGES=(
 	base base-devel sudo openssh networkmanager bluez bluez-utils ufw tailscale
 	pipewire pipewire-alsa pipewire-pulse wireplumber alsa-utils
 	plasma-desktop plasma-workspace plasma-nm plasma-pa bluedevil kscreen powerdevil
-	power-profiles-daemon kde-gtk-config breeze-gtk sddm sddm-kcm xdg-desktop-portal-kde
+	tuned-ppd kde-gtk-config breeze-gtk sddm sddm-kcm xdg-desktop-portal-kde
 	kwallet-pam plasma-systemmonitor kinfocenter discover plasma-keyboard
 	konsole dolphin ark kate gwenview okular spectacle filelight kdeconnect
 	flatpak fuse2 fuse3
@@ -160,7 +160,7 @@ setup() {
 	printf '[Autologin]\nUser=%s\nSession=plasma\n\n[General]\nDisplayServer=wayland\n' "$USERNAME" > "$R/etc/sddm.conf.d/autologin.conf"
 	in_root systemctl disable systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service 2>/dev/null || true
 	in_root systemctl enable sddm.service sshd.service NetworkManager.service bluetooth.service \
-		tailscaled.service ufw.service systemd-resolved.service power-profiles-daemon.service avahi-daemon.service
+		tailscaled.service ufw.service systemd-resolved.service tuned.service tuned-ppd.service avahi-daemon.service
 	in_root systemctl set-default graphical.target
 	ln -sfn ../run/systemd/resolve/stub-resolv.conf "$R/etc/resolv.conf"
 	# CachyOS-like: compressed swap in RAM.
