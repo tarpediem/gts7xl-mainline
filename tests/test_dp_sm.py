@@ -212,3 +212,30 @@ poll 0x07 0
 
 def test_reset_before_the_lanes_moved_touches_nothing(sm):
     assert sm(ADAPTER + "poll 0x07 0\nreset\n") == [["enter"], ["reset"]]
+
+
+def test_late_status_update_does_not_take_back_the_attention(sm):
+    """A monitor that kept its power over a tablet reboot: HPD high comes before the
+    answer to Enter Mode's status request, which still says low (seen on the tablet)."""
+    steps = sm(ADAPTER + "poll 0x07 0\npoll 0x08 0x10\npoll 0 0x04\npoll 0 0x08\npoll 0 0\n")
+    assert steps == [["enter"], ["configure"], [], ["apply 1", "hpd 1"], []]
+
+
+def test_missed_attention_is_read_again(sm):
+    """Lanes on, no HPD: look at the last Attention once more, a single time."""
+    steps = sm(ADAPTER + "poll 0x07 0\npoll 0x08 0x04\npoll 0 0x08\n" + "poll 0 0\n" * 12)
+    assert steps[2] == ["apply 1"]
+    assert sum(steps[3:], []) == ["hpd 1"]
+
+
+def test_unreadable_attention_is_tried_again(sm):
+    steps = sm(ADAPTER + """
+poll 0x07 0
+poll 0x08 0x04
+poll 0 0x08
+set 6 0 0
+poll 0 0x10
+set 6 0xff018106 0x0000018a
+poll 0 0
+""")
+    assert steps[3:] == [[], ["hpd 1"]]

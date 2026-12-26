@@ -61,7 +61,8 @@ On the installed kernel:
 - GPU Adreno 650: OpenGL ES and Vulkan through Mesa (freedreno, turnip).
 - Hardware video decoding (Venus): H.264 and HEVC at 2800x1752.
 - Video out over USB-C (DisplayPort Alt Mode): a second screen in KDE through an HDMI
-  adapter, both plug orientations ([design](docs/usbc-dp-design.md)).
+  adapter (both plug orientations), or a USB-C monitor that charges the tablet, with its
+  USB touchscreen ([design](docs/usbc-dp-design.md)).
 - KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).
 - Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
   protection is only experimental, see `tools/son-dsp.sh`) and the microphones.
@@ -80,7 +81,7 @@ On the installed kernel:
 
 ## Not yet
 
-- 9 V fast charging (USB Power Delivery); video through a powered USB-C dock.
+- 9 V fast charging (USB Power Delivery). Video through a powered USB-C hub is untested.
 - Front and ultra-wide cameras (no Linux driver for those sensors).
 - 5G modem, fingerprint reader.
 - Sending the patches upstream.

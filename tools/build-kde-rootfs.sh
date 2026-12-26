@@ -158,6 +158,9 @@ setup() {
 	# Login straight into Plasma (touch-only first use).
 	mkdir -p "$R/etc/sddm.conf.d"
 	printf '[Autologin]\nUser=%s\nSession=plasma\n\n[General]\nDisplayServer=wayland\n' "$USERNAME" > "$R/etc/sddm.conf.d/autologin.conf"
+	# KDE saves "off" at shutdown and would restore it at every login
+	mkdir -p "$R/etc/xdg"
+	printf '[General]\nlaunchState=enable\n' > "$R/etc/xdg/bluedevilglobalrc"
 	in_root systemctl disable systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service 2>/dev/null || true
 	in_root systemctl enable sddm.service sshd.service NetworkManager.service bluetooth.service \
 		tailscaled.service ufw.service systemd-resolved.service tuned.service tuned-ppd.service avahi-daemon.service

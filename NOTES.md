@@ -2227,3 +2227,16 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 
 ## 2026-11-29T10:03:58+07:00 flash
 - BOOT: 5ec9f5f2af9e74a7ca20c8f216f57fd044b11873269f4af742a7793902221e89 build/archive/boot-shim-r31-5ec9f5f2.img
+
+## USB-C monitor that powers the tablet (2026-12-26, r33 then r34, owner present)
+
+- 1920x720 USB-C touch monitor (PD source, 3 A): tablet sink, then host by DR_Swap (PD_STATUS1 0xd7). r31 had no video there.
+- The firmware does not start the VDM discovery in that role. Discover Identity (SET_VDM_REQ 0x48: 09 01 80 00 ff, as the vendor "DFP HANDLER") starts it: SVID ff01, mode 0x405, pin C, 4 lanes.
+- After a tablet reboot with the monitor still powered, the Attention (0x18a, HPD) could be overwritten by the older Status Update (0x0a): no picture, now and then. Only an Attention lowers HPD now; a missed one is read again after 5 polls (it was needed on the first r34 boot).
+- Display turned on right at HPD: monitor black until the next mode set; 12 s after: fine. HPD is passed on 5 s later for a partner that powers us (`powered_hpd_delay`, module parameter; 5 s works, the minimum was not searched).
+- r34, owner: picture by itself after a reboot and after a replug. Not tested: powered hub with HDMI, suspend with the monitor.
+- BOOT written from the running system: /dev/sda23 checked against the archived image, dd, read back.
+  - r33 2cea23b48552257931f8bc921dd3189be474e19a8f39f5afaa11930339044ec0 build/archive/boot-shim-r33-2cea23b4.img
+  - r34 7b8cf32368340a0adecd79cac250a0ca250cacbb27a865811bf2e40415c6bd0a build/archive/boot-shim-r34-7b8cf323.img
+  - rollback: boot-shim-r31-5ec9f5f2.img, or Vol Up + Power
+- Bluetooth off at every login: KDE restored a saved "off". `launchState=enable` in bluedevilglobalrc (owner's config, and /etc/xdg in the KDE build script).
