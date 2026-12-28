@@ -7,7 +7,7 @@
 <p align="center"><em>e-waste, rebooted</em></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Linux-7.3.4%20mainline-ff4fc3" alt="Linux 7.3.4 mainline">
+  <img src="https://img.shields.io/badge/Linux-7.3.11%20mainline-ff4fc3" alt="Linux 7.3.11 mainline">
   <img src="https://img.shields.io/badge/SoC-Snapdragon%20865-22d3ee" alt="Snapdragon 865">
   <img src="https://img.shields.io/badge/GPU-Adreno%20650%20%C2%B7%20freedreno-a855f7" alt="Adreno 650, freedreno">
   <img src="https://img.shields.io/badge/userland-Arch%20ARM%20%2B%20KDE%20Plasma-facc15" alt="Arch Linux ARM and KDE Plasma">
@@ -29,7 +29,7 @@
 </p>
 
 Mainline Linux on the Samsung Galaxy Tab S7+ 5G (SM-T976B, Qualcomm SM8250, codename
-`gts7xl`): kernel 7.3.4, Arch Linux ARM with KDE Plasma (Plasma Mobile available).
+`gts7xl`): kernel 7.3.11, Arch Linux ARM with KDE Plasma (Plasma Mobile available).
 postmarketOS was used for the bring-up; Omarchy with GNOME came next (most photos below).
 
 <table>
@@ -51,7 +51,7 @@ This repository holds the tooling, notes and runbooks. The kernel and the postma
 packages live in two companion repositories:
 
 - Kernel: [tarpediem/gts7xl-linux](https://github.com/tarpediem/gts7xl-linux), branch
-  `gts7xl` (patches on top of the stable tag `v7.3.4`).
+  `gts7xl-7.3.11` (patches on top of the stable tag `v7.3.11`).
 - pmaports: [tarpediem/gts7xl-pmaports](https://github.com/tarpediem/gts7xl-pmaports),
   branch `gts7xl` (`device-samsung-gts7xl` and `linux-samsung-gts7xl`, which carries the
   kernel patches).

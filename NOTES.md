@@ -2259,4 +2259,4 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - r37 fc33b2ce28d1abe8f8d140f362180c6e0f90899b1aa6306b45efdc4da51cde07 build/archive/boot-shim-r37-fc33b2ce.img
 - r37 with the new shim, installed: a2768c52109ec7e58c7387478c1ba302358c879a85a8ce3da9e41ce480bcd663 build/archive/boot-shim-r37b-a2768c52.img
 - rollback: boot-shim-r34-7b8cf323.img (its modules are kept on the tablet), or Vol Up + Power
-- Not checked on r37: touch, pen and sound by hand, USB-C video, suspend.
+- Owner: touch, pen and sound fine on r37. Not checked: USB-C video, suspend.
