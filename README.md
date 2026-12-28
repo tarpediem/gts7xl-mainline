@@ -56,6 +56,11 @@ packages live in two companion repositories:
   branch `gts7xl` (`device-samsung-gts7xl` and `linux-samsung-gts7xl`, which carries the
   kernel patches).
 
+<p align="center">
+  <img src="docs/media/boot.webp" alt="Boot animation: a phoenix of sparks comes out of embers, shines, and burns down again" width="640"><br>
+  <sub>The boot and shutdown animation, as rendered. Same bird for the charging screen (<a href="arch/boot-splash/">how it works</a>).</sub>
+</p>
+
 Status: usable daily-tinkering state, still a bring-up project. Expect rough edges.
 
 ## What works
@@ -71,6 +76,7 @@ On the installed kernel:
 - Video out over USB-C (DisplayPort Alt Mode): a second screen in KDE through an HDMI
   adapter (both plug orientations), or a USB-C monitor that charges the tablet, with its
   USB touchscreen ([design](docs/usbc-dp-design.md)).
+- Boot and shutdown animation, and a charging screen when the tablet is off.
 - KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).
 - Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
   protection is only experimental, see `tools/son-dsp.sh`) and the microphones.
