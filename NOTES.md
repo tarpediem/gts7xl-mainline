@@ -2294,3 +2294,18 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - off.mp4 = the loop, then the intro backwards at three times the speed, made with ffmpeg out of anim.mp4.
 - Shutdown 3.4 s (owner's Signal closed). Signal ignores SIGTERM: user drop-in app-flatpak-org.signal.Signal-.scope.d, 3 s instead of 10
   (on the tablet only, effect not measured yet).
+
+## What JeyKul/gts7xl-mainline (Wi-Fi model) has that we lack (2026-12-28, code read at e282fa9, nothing tried here)
+
+Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patch taken. Clone kept beside this repository, not in it.
+
+- **Cameras** (patches 0033-0036, 0038, 0039, 0061, 0070): same GPIOs, CCI buses and addresses as our stock table. Rear: the CSI lanes are
+  wired in reverse (`data-lanes = <3 2 1 0>` on csiphy0; ours were in order: likely why no frame came), CAMNOC AXI 400 MHz and slow AHB 80 MHz
+  assigned (left at 19.2 MHz by the bootloader), stock mode 19.2 MHz MCLK, link 691.2 MHz, 4128x3096. Front S5K4HA and ultrawide S5K5E9:
+  new driver `s5k-tab.c`. Focus: dw9807-vcm. The drivers/media/i2c part applies cleanly on v7.3.11; the DTS part has to be moved to our DTS,
+  and it replaces our two s5k3m5 commits. Photos: his gts7xl-camera / gts7xl-still (colours not tuned).
+- **Auto-brightness** (0044, 0045, 0047, sensord): our SLPI never listed the light sensor; he turns on L8C, L4C, L10A, L16A.
+  His warning: rounded voltages on L10A/L16A blanked the panel. Regulator changes: owner's approval first.
+- **Fingerprint** (0114-0117 + `fingerprint/`): Samsung's own HAL and trusted app in a small Android root, legacy QSEECOM, a 40 MB region
+  handed to TrustZone, HBM spot under the finger. Touching gpio20-23 from Linux resets the SoC. The largest piece by far.
+- **Fast charging** (0091, 0093, 0094, 0098, 0101, 0107): PCA9468 direct charger over PPS, about 17 W. Raises the USB-C voltage: approval first.
