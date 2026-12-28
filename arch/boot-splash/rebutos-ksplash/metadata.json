@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "tarpediem" }],
+        "Description": "Startup screen that carries on from the RebutOS boot animation",
+        "Id": "rebutos",
+        "License": "GPL-2.0-only",
+        "Name": "RebutOS",
+        "Version": "1.0"
+    }
+}

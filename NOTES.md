@@ -2260,3 +2260,16 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - r37 with the new shim, installed: a2768c52109ec7e58c7387478c1ba302358c879a85a8ce3da9e41ce480bcd663 build/archive/boot-shim-r37b-a2768c52.img
 - rollback: boot-shim-r34-7b8cf323.img (its modules are kept on the tablet), or Vol Up + Power
 - Owner: touch, pen and sound fine on r37. Not checked: USB-C video, suspend.
+
+## Boot animation (2026-12-28, r37c)
+
+- `arch/boot-splash/`: `gts7xl-bootanim.c` (KMS player: H.264 to NV12 dumb buffers, page flips), its service (sysinit.target),
+  `kwin-bootanim.conf` (user drop-in of plasma-kwin_wayland: `finish` fades to the wallpaper, then drops the DRM master),
+  `rebutos-ksplash/` (KSplash theme with the same picture), `anim.py` (makes the video out of the wallpaper).
+  Not in the repository: anim.mp4 (39 MB), end.nv12, wallpaper.jpg, all in /usr/share/gts7xl-bootanim on the tablet.
+- Cmdline of the BOOT image: + `quiet loglevel=3 logo.nologo vt.global_cursor_default=0`. `gts7xl.text` keeps the text (not tried).
+  Nobody takes over in 45 s, or an error: the player ends and the text console is back (not tried).
+- Measured: player ready at 7.0 s, KWin at 11.3 s, desktop at 16.9 s (19.9 s before: the text console slowed the boot down).
+  Userspace 4.2 s instead of 7.8 s. 0.7 s of black while KWin starts.
+- r37c 786c41ab, installed: build/archive/boot-shim-r37c-786c41ab.img. Rollback of the animation: `systemctl disable gts7xl-bootanim`,
+  and boot-shim-r37b-a2768c52.img for the text.

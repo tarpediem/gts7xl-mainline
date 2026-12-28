@@ -1,0 +1,16 @@
+[Unit]
+Description=Boot animation
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=shutdown.target
+Conflicts=shutdown.target emergency.service rescue.service
+# add gts7xl.text to the kernel command line to keep the text
+ConditionKernelCommandLine=!gts7xl.text
+ConditionPathExists=/usr/share/gts7xl-bootanim/anim.mp4
+
+[Service]
+ExecStart=/usr/lib/gts7xl/gts7xl-bootanim play /usr/share/gts7xl-bootanim
+Nice=-5
+
+[Install]
+WantedBy=sysinit.target

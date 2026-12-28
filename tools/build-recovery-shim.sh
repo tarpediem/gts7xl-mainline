@@ -9,6 +9,7 @@
 #                       update for an already written root filesystem must keep its UUIDs.
 #   --drop-param WORD   with --cmdline-from: remove that exact word from the cmdline
 #                       (r29 drops cpuidle.off=1).
+#   --add-params WORDS  with --cmdline-from: append these words (boot splash).
 #
 # Needs in BUILD_DIR: boot.img, vmlinuz, dtbs/sm8250-samsung-gts7xl.dtb (pmbootstrap export)
 # and stock/boot-stock.img, stock/recovery.img (stock T976B firmware).
@@ -31,6 +32,11 @@ if [ "${1:-}" = "--drop-param" ]; then
     [ -n "$cmdline_from" ] || { echo "--drop-param needs --cmdline-from" >&2; exit 1; }
     drop=$2; shift 2
 fi
+add=""
+if [ "${1:-}" = "--add-params" ]; then
+    [ -n "$cmdline_from" ] || { echo "--add-params needs --cmdline-from" >&2; exit 1; }
+    add=$2; shift 2
+fi
 build=$(realpath "${1:-$root/build}")
 
 for f in boot.img vmlinuz dtbs/sm8250-samsung-gts7xl.dtb stock/boot-stock.img stock/recovery.img; do
@@ -50,6 +56,7 @@ print(sign_boot.get_cmdline(open(sys.argv[2], "rb").read()))' "$tools" "$cmdline
         cmdline=$(python3 -c 'import sys; w = sys.argv[1].split(); d = sys.argv[2]
 assert d in w, "not in cmdline: " + d; print(" ".join(x for x in w if x != d))' "$cmdline" "$drop")
     fi
+    cmdline="$cmdline${add:+ $add}"
     echo "cmdline from $cmdline_from: $cmdline"
     python3 "$tools/sign_boot.py" --stock "$build/stock/boot-stock.img" --replace-cmdline "$cmdline" \
         "$build/boot-xz.img" "$build/boot-signed.img"
