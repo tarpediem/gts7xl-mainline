@@ -8,6 +8,10 @@
  *                                 DIR/end.nv12 (last picture, raw NV12, same size)
  *   gts7xl-bootanim finish        ask the player to fade to the last picture and to let go of the
  *                                 display; returns when it is done (at once if nothing plays)
+ *   gts7xl-bootanim stop DIR      shutdown: waits for the compositor to leave, fades from the last
+ *                                 picture to the bird of DIR/off.mp4 (loop, then the way out from
+ *                                 its second key frame on), which burns down on finish; the black
+ *                                 picture stays until the power goes
  *   gts7xl-bootanim charge DIR    charging screen of a tablet that is "off": the bird of the loop fills
  *                                 with light up to the battery level (DIR/digits.bin: the figures).
  *                                 Power shows it again, holding Power starts the system.
@@ -380,6 +384,101 @@ static int play(const char *dir)
 	return 0;
 }
 
+/* ---------------------------------------------------------------- shutdown */
+
+#define TAKE_MS		60000		/* the session may take its time to end */
+#define STUCK_S		90		/* then let the text console show what is going on */
+
+static int stop(const char *dir)
+{
+	struct display d = { 0 };
+	struct video v = { 0 };
+	struct sockaddr_un sa;
+	socklen_t salen = socket_address(&sa);
+	int64_t begin = now_us(), due;
+	int listener, client = -1, leaving = 0, i, fd, w, h, frame_no = 0;
+	AVFrame *f = av_frame_alloc();
+	uint8_t *end;
+	char path[256];
+
+	listener = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+	if (listener < 0 || bind(listener, (struct sockaddr *)&sa, salen) || listen(listener, 2))
+		return say("socket");
+	snprintf(path, sizeof(path), "%s/off.mp4", dir);
+	if (open_video(&v, path) || open_display(&d))
+		return 1;
+	w = v.dec->width;
+	h = v.dec->height;
+	if (w != d.mode.hdisplay || h != d.mode.vdisplay || w > 8192) {
+		errno = EINVAL;
+		return say("the video does not have the size of the panel");
+	}
+	snprintf(path, sizeof(path), "%s/end.nv12", dir);
+	fd = open(path, O_RDONLY | O_CLOEXEC);
+	end = fd < 0 ? MAP_FAILED : mmap(NULL, (size_t)w * h * 3 / 2, PROT_READ,
+					 MAP_PRIVATE | MAP_POPULATE, fd, 0);
+	if (end == MAP_FAILED)
+		return say(path);
+	for (i = 0; i < BUFFERS; i++)
+		if (make_buffer(&d, &d.buf[i], w, h))
+			return 1;
+	while (drmSetMaster(d.fd)) {
+		struct pollfd p = { .fd = listener, .events = POLLIN };
+
+		/* everything has stopped and the display is still not ours: do not hold it up */
+		if (poll(&p, 1, 0) > 0 || now_us() - begin > TAKE_MS * 1000LL)
+			return say("the display was never free");
+		usleep(20000);
+	}
+	due = now_us();
+	fprintf(stderr, "gts7xl-bootanim: display free after %lld ms\n", (long long)(due - begin) / 1000);
+
+	for (;; frame_no++) {
+		float t = frame_no < FADE_FRAMES ? 1 - (float)frame_no / FADE_FRAMES : 0;
+
+		if (client < 0)
+			client = accept4(listener, NULL, NULL, SOCK_CLOEXEC);
+		if (client >= 0 && !leaving && frame_no >= FADE_FRAMES) {
+			leaving = 1;
+			avcodec_flush_buffers(v.dec);
+			v.next = v.loop_start;
+		}
+		/* the decoder keeps a few frames back: count what comes out */
+		while ((i = avcodec_receive_frame(v.dec, f)) == AVERROR(EAGAIN)) {
+			if (leaving && v.next == v.count) {
+				avcodec_send_packet(v.dec, NULL);
+				continue;
+			}
+			if (avcodec_send_packet(v.dec, v.packets[v.next]) < 0)
+				return say("decode");
+			if (++v.next == v.loop_start && !leaving)
+				v.next = 0;
+		}
+		if (i == AVERROR_EOF)
+			break;
+		if (i < 0)
+			return say("decode");
+		draw(&d.buf[d.next], f, end, (int)(256 * t * t * (3 - 2 * t) + .5f));
+		av_frame_unref(f);
+		due += 33333;
+		if (now_us() > due)
+			due = now_us();
+		else
+			clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+					&(struct timespec){ due / 1000000, due % 1000000 * 1000 }, NULL);
+		if (show(&d, &d.buf[d.next]))
+			return 1;
+		d.next = (d.next + 1) % BUFFERS;
+		if (!leaving && now_us() - begin > STUCK_S * 1000000LL)
+			return 1;
+	}
+	wait_flip(&d);
+	if (write(client, "k", 1) < 0)
+		say("answer");
+	sleep(30);
+	return 0;
+}
+
 /* ---------------------------------------------------------------- charging */
 
 #define BATTERY		"/sys/class/power_supply/max170xx_battery/capacity"
@@ -634,10 +733,12 @@ int main(int argc, char **argv)
 {
 	if (argc == 3 && !strcmp(argv[1], "play"))
 		return play(argv[2]);
+	if (argc == 3 && !strcmp(argv[1], "stop"))
+		return stop(argv[2]);
 	if (argc == 3 && !strcmp(argv[1], "charge"))
 		return charge(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "finish"))
 		return finish();
-	fprintf(stderr, "usage: %s play DIR | charge DIR | finish\n", argv[0]);
+	fprintf(stderr, "usage: %s play DIR | stop DIR | charge DIR | finish\n", argv[0]);
 	return 2;
 }

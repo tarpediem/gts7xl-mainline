@@ -2285,3 +2285,12 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
 - Tried on a real power off with the charger in: the ABL starts the tablet again by itself, charging screen at 11.1 s, 50 %,
   Power held at 74 s, desktop. Not tried: charger pulled out, plug-in on a tablet that is off, power draw with the screen off.
 - digits.bin comes from digits.py and the Caveat Brush font. Installed by hand on the tablet, not in arch/gts7xl-device yet.
+
+## Shutdown animation (2026-12-28)
+
+- `gts7xl-bootanim stop` (gts7xl-offanim.service, power off and restart): takes the display when KWin lets go (47 ms), wallpaper to bird,
+  loop, then gts7xl-offanim-end.service (after umount.target) makes it burn down to black. `SurviveFinalKillSignal=yes` ([Unit]!) keeps the
+  black picture until the end, else the text console comes back. Stuck for 90 s: the text shows (not tried).
+- off.mp4 = the loop, then the intro backwards at three times the speed, made with ffmpeg out of anim.mp4.
+- Shutdown 3.4 s (owner's Signal closed). Signal ignores SIGTERM: user drop-in app-flatpak-org.signal.Signal-.scope.d, 3 s instead of 10
+  (on the tablet only, effect not measured yet).

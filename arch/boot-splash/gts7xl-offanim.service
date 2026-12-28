@@ -1,0 +1,17 @@
+[Unit]
+Description=Shutdown animation
+DefaultDependencies=no
+IgnoreOnIsolate=yes
+# stay on the screen until the power goes, else the text console shows for a moment
+SurviveFinalKillSignal=yes
+ConditionKernelCommandLine=!gts7xl.text
+ConditionPathExists=/usr/share/gts7xl-bootanim/off.mp4
+ConditionPathExists=!/run/gts7xl-dark-off
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/gts7xl/gts7xl-bootanim stop /usr/share/gts7xl-bootanim
+SendSIGKILL=no
+
+[Install]
+WantedBy=poweroff.target reboot.target halt.target

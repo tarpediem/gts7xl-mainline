@@ -1,0 +1,13 @@
+[Unit]
+Description=End of the shutdown animation
+DefaultDependencies=no
+After=gts7xl-offanim.service shutdown.target umount.target
+Before=final.target
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/lib/gts7xl/gts7xl-bootanim finish
+TimeoutStartSec=6
+
+[Install]
+WantedBy=poweroff.target reboot.target halt.target
