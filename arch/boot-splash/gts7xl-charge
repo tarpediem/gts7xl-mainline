@@ -1,0 +1,9 @@
+#!/bin/sh
+# Charging screen, then: charger gone = off again; Power held, or any error = start the system.
+/usr/lib/gts7xl/gts7xl-bootanim charge /usr/share/gts7xl-bootanim
+case $? in
+11)	exec systemctl --no-block poweroff ;;
+esac
+systemctl daemon-reload		# the mark is gone: the usual default target and boot animation are back
+systemctl --no-block start gts7xl-bootanim.service
+exec systemctl --no-block start graphical.target

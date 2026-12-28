@@ -1,0 +1,6 @@
+[Unit]
+Description=Charging screen, system not started
+Requires=sysinit.target
+Wants=gts7xl-charge.service
+After=sysinit.target
+AllowIsolate=yes

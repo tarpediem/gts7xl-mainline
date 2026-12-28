@@ -1,0 +1,14 @@
+[Unit]
+Description=Forget the power off mark
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=/var/lib/gts7xl/powered-off
+
+[Service]
+Type=oneshot
+ExecStart=/bin/rm -f /var/lib/gts7xl/powered-off
+
+[Install]
+WantedBy=sysinit.target

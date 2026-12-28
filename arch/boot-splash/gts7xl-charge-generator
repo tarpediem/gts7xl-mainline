@@ -1,0 +1,10 @@
+#!/bin/sh
+# systemd generator. The bootloader says "charger" both when a charger is plugged on a tablet
+# that is off and when it restarts with the charger in; the mark of a real power off tells
+# them apart. Then: charging screen instead of the desktop. Any doubt: normal start.
+[ -e /var/lib/gts7xl/powered-off ] || exit 0
+grep -qw 'androidboot.mode=charger' /proc/cmdline || exit 0
+grep -qw 'gts7xl.nocharge' /proc/cmdline && exit 0
+[ -s /usr/share/gts7xl-bootanim/digits.bin ] || exit 0
+ln -sf /usr/lib/systemd/system/gts7xl-charge.target "$2/default.target"
+ln -sf /dev/null "$2/gts7xl-bootanim.service"

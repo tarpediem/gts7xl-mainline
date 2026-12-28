@@ -1,0 +1,12 @@
+[Unit]
+Description=Mark that the tablet was really powered off
+DefaultDependencies=no
+Before=umount.target final.target
+RequiresMountsFor=/var/lib
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /var/lib/gts7xl && : > /var/lib/gts7xl/powered-off && sync'
+
+[Install]
+WantedBy=poweroff.target

@@ -2273,3 +2273,15 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
   Userspace 4.2 s instead of 7.8 s. 0.7 s of black while KWin starts.
 - r37c 786c41ab, installed: build/archive/boot-shim-r37c-786c41ab.img. Rollback of the animation: `systemctl disable gts7xl-bootanim`,
   and boot-shim-r37b-a2768c52.img for the text.
+
+## Charging screen (2026-12-28)
+
+- `androidboot.mode=charger` alone cannot tell a plug-in on a tablet that is off from a restart with the charger in.
+  `gts7xl-off-mark.service` (poweroff.target only) leaves /var/lib/gts7xl/powered-off; `gts7xl-charge-generator` needs both and
+  then makes `gts7xl-charge.target` (sysinit.target only) the default and masks the boot animation. The mark is removed at each start,
+  so a forced restart always gives the normal system. `gts7xl.nocharge` on the command line turns it off (not tried).
+- `gts7xl-bootanim charge`: loop of the boot video lit up to the battery level, 12 s, then the CRTC is off. Short Power shows it again,
+  Power held 0.9 s starts graphical.target with the boot animation, charger gone for 3 s powers off. Any error: normal start.
+- Tried on a real power off with the charger in: the ABL starts the tablet again by itself, charging screen at 11.1 s, 50 %,
+  Power held at 74 s, desktop. Not tried: charger pulled out, plug-in on a tablet that is off, power draw with the screen off.
+- digits.bin comes from digits.py and the Caveat Brush font. Installed by hand on the tablet, not in arch/gts7xl-device yet.

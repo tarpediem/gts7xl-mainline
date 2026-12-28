@@ -8,16 +8,22 @@
  *                                 DIR/end.nv12 (last picture, raw NV12, same size)
  *   gts7xl-bootanim finish        ask the player to fade to the last picture and to let go of the
  *                                 display; returns when it is done (at once if nothing plays)
+ *   gts7xl-bootanim charge DIR    charging screen of a tablet that is "off": the bird of the loop fills
+ *                                 with light up to the battery level (DIR/digits.bin: the figures).
+ *                                 Power shows it again, holding Power starts the system.
+ *                                 Exit status: 10 start the system, 11 charger gone, else an error
  *
  * The player never blocks the boot for long: finish waits at most FINISH_MS. Without a finish
  * the player stops after GIVE_UP_S and the text console shows again. So does it on any error.
  *
  * build: gcc -O3 -o gts7xl-bootanim gts7xl-bootanim.c \
- *            $(pkg-config --cflags --libs libdrm libavformat libavcodec libavutil) -lpthread
+ *            $(pkg-config --cflags --libs libdrm libavformat libavcodec libavutil) -lpthread -lm
  */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/input.h>
+#include <math.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -25,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -373,6 +380,242 @@ static int play(const char *dir)
 	return 0;
 }
 
+/* ---------------------------------------------------------------- charging */
+
+#define BATTERY		"/sys/class/power_supply/max170xx_battery/capacity"
+#define CHARGER		"/sys/class/power_supply/max77705-charger/online"
+#define SHOW_US		12000000LL	/* then the screen goes off (OLED) */
+#define HOLD_US		900000LL	/* Power held: start the system */
+#define PROBE_US	20000000LL	/* the charger driver may still be coming up */
+#define GONE_US		3000000LL
+#define FADE		12		/* frames */
+#define BIRD_TOP	0.09f		/* the bird in the picture, share of the height */
+#define BIRD_BOTTOM	0.71f
+#define GLYPH_W		200
+#define GLYPH_H		260
+
+struct digits {
+	uint16_t advance[11];		/* 0-9, % */
+	uint8_t shape[11][GLYPH_H][GLYPH_W];
+};
+
+static int read_number(const char *path)
+{
+	FILE *f = fopen(path, "re");
+	int n = -1;
+
+	if (f) {
+		if (fscanf(f, "%d", &n) != 1)
+			n = -1;
+		fclose(f);
+	}
+	return n;
+}
+
+static int open_power_key(void)
+{
+	char path[32], name[64];
+	int i, fd;
+
+	for (i = 0; i < 32; i++) {
+		snprintf(path, sizeof(path), "/dev/input/event%d", i);
+		fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) > 0 && !strcmp(name, "pm8941_pwrkey"))
+			return fd;
+		close(fd);
+	}
+	errno = ENODEV;
+	return say("no power key");
+}
+
+/* level 0..1: lit below the line, a shadow of itself above; light 0..1: fade of everything */
+static void draw_charge(const struct buffer *b, const AVFrame *f, const struct digits *dg,
+			float level, int percent, float light, float t)
+{
+	static uint16_t gain[8192];
+	static uint8_t row[8192];
+	static float wave[8192];
+	int w = f->width, h = f->height, x, y, i, n, left, top = h * 82 / 100;
+	float line = h * (BIRD_BOTTOM - level * (BIRD_BOTTOM - BIRD_TOP));
+	int glyph[4], at[4];
+	char text[8];
+
+	for (x = 0; x < w; x++)
+		wave[x] = line + 9 * sinf(x * .011f + 2.1f * t) + 6 * sinf(x * .027f - 3.3f * t);
+
+	n = snprintf(text, sizeof(text), "%d", percent);
+	for (i = 0, left = 0; i <= n && i < 4; i++) {
+		glyph[i] = i < n ? text[i] - '0' : 10;
+		at[i] = left;
+		left += dg->advance[glyph[i]];
+	}
+	n = i;
+	for (i = 0; i < n; i++)
+		at[i] += (w - left) / 2;
+
+	for (y = 0; y < h * 3 / 2; y++) {
+		uint8_t *restrict to = b->map + (size_t)y * b->pitch;
+		int chroma = y >= h, py = chroma ? 2 * (y - h) : y, zero = chroma ? 128 : 16;
+		float low = chroma ? .45f : .13f;
+
+		if (!chroma) {
+			memcpy(row, f->data[0] + (ptrdiff_t)y * f->linesize[0], w);
+		} else {
+			const uint8_t *restrict u = f->data[1] + (ptrdiff_t)(y - h) * f->linesize[1];
+			const uint8_t *restrict v = f->data[2] + (ptrdiff_t)(y - h) * f->linesize[2];
+
+			for (x = 0; x < w / 2; x++) {
+				row[2 * x] = u[x];
+				row[2 * x + 1] = v[x];
+			}
+		}
+		if (fabsf(py - line) > 140) {
+			uint16_t g = 256 * light * (py > line ? 1 : low);
+
+			for (x = 0; x < w; x++)
+				gain[x] = g;
+		} else {
+			for (x = 0; x < w; x++) {
+				float d = py - wave[chroma ? x & ~1 : x], k = d / 50 + .5f, g;
+
+				k = k < 0 ? 0 : k > 1 ? 1 : k;
+				g = low + (1 - low) * k * k * (3 - 2 * k);
+				if (!chroma)
+					g += 1.1f / (1 + d * d / 500);	/* the line glows */
+				gain[x] = 256 * light * g;
+			}
+		}
+		for (x = 0; x < w; x++) {
+			int p = zero + (((row[x] - zero) * gain[x]) >> 8);
+
+			to[x] = p > 235 ? 235 : p < 16 ? 16 : p;
+		}
+		if (py < top || py >= top + GLYPH_H)
+			continue;
+		for (i = 0; i < n; i++) {
+			const uint8_t *s = dg->shape[glyph[i]][py - top];
+
+			for (x = 0; x < GLYPH_W; x++) {
+				int a = s[x] * light, px = at[i] + x;
+
+				if (!a || px < 0 || px >= w)
+					continue;
+				if (!chroma)
+					to[px] = 16 + ((row[px] - 16) * (255 - a) + 205 * a) / 255;
+				else
+					to[px] = 128 + (px & 1 ? 9 : 7) * a / 255;
+			}
+		}
+	}
+}
+
+static int charge(const char *dir)
+{
+	struct display d = { 0 };
+	struct video v = { 0 };
+	static struct digits dg;
+	struct pollfd key = { .events = POLLIN };
+	int64_t start = now_us(), until = start + SHOW_US, pressed = 0, gone = 0, due = 0, checked = 0;
+	int i, percent = 0, on = 0, frame = 0, seen = 0, result = 0, first = 1;
+	float level = 0, light = 0;
+	char path[256];
+	AVFrame *f = av_frame_alloc();
+	FILE *file;
+
+	snprintf(path, sizeof(path), "%s/digits.bin", dir);
+	file = fopen(path, "re");
+	if (!file || fread(&dg, sizeof(dg), 1, file) != 1)
+		return say(path);
+	fclose(file);
+	snprintf(path, sizeof(path), "%s/anim.mp4", dir);
+	key.fd = open_power_key();
+	if (key.fd < 0 || open_video(&v, path) || open_display(&d))
+		return 1;
+	if (v.dec->width != d.mode.hdisplay || v.dec->height != d.mode.vdisplay || v.dec->width > 8192) {
+		errno = EINVAL;
+		return say("the video does not have the size of the panel");
+	}
+	v.next = v.loop_start;
+	for (i = 0; i < BUFFERS; i++)
+		if (make_buffer(&d, &d.buf[i], v.dec->width, v.dec->height))
+			return 1;
+	if (drmSetMaster(d.fd))
+		return say("the display is taken");
+
+	while (!result || light > 0) {
+		struct input_event ev;
+		int64_t now;
+
+		poll(&key, 1, on || first ? 0 : 1000);
+		now = now_us();
+		while (read(key.fd, &ev, sizeof(ev)) == sizeof(ev)) {
+			if (ev.type != EV_KEY || ev.code != KEY_POWER || ev.value > 1)
+				continue;
+			pressed = ev.value ? now : 0;
+			until = now + SHOW_US;
+		}
+		if (pressed && now - pressed > HOLD_US && !result)
+			result = 10;
+		if (now - checked > 1000000) {
+			int online = read_number(CHARGER), p = read_number(BATTERY);
+
+			checked = now;
+			if (p >= 0)
+				percent = p > 100 ? 100 : p;
+			seen |= online == 1;
+			if (online == 1 || (!seen && now - start < PROBE_US))
+				gone = 0;
+			else if (!gone)
+				gone = now;
+			else if (now - gone > GONE_US && !result)
+				result = 11;
+		}
+		first = 0;
+
+		if (!on && (result || now > until)) {
+			if (result)
+				break;
+			continue;
+		}
+		if (!on) {
+			on = 1;
+			level = 0;
+			due = now;
+		}
+		/* fade in, then out at the end of the time or before leaving */
+		light += (result || now > until ? -1.f : 1.f) / FADE;
+		light = light > 1 ? 1 : light < 0 ? 0 : light;
+		level += (percent / 100.f - level) * .06f;
+
+		if (next_frame(&v, f) < 0)
+			return say("decode");
+		draw_charge(&d.buf[d.next], f, &dg, level, percent, light * light, frame++ / 30.f);
+		av_frame_unref(f);
+		due += 33333;
+		if (now_us() > due)
+			due = now_us();
+		else
+			clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
+					&(struct timespec){ due / 1000000, due % 1000000 * 1000 }, NULL);
+		if (show(&d, &d.buf[d.next]))
+			return 1;
+		d.next = (d.next + 1) % BUFFERS;
+
+		if (light == 0 && !result) {
+			wait_flip(&d);
+			if (drmModeSetCrtc(d.fd, d.crtc, 0, 0, 0, NULL, 0, NULL))
+				say("screen off");
+			d.started = 0;
+			on = 0;
+		}
+	}
+	wait_flip(&d);
+	fprintf(stderr, "gts7xl-bootanim: charging screen left, %d %%, status %d\n", percent, result);
+	return result;
+}
+
 static int finish(void)
 {
 	struct sockaddr_un sa;
@@ -391,8 +634,10 @@ int main(int argc, char **argv)
 {
 	if (argc == 3 && !strcmp(argv[1], "play"))
 		return play(argv[2]);
+	if (argc == 3 && !strcmp(argv[1], "charge"))
+		return charge(argv[2]);
 	if (argc == 2 && !strcmp(argv[1], "finish"))
 		return finish();
-	fprintf(stderr, "usage: %s play DIR | finish\n", argv[0]);
+	fprintf(stderr, "usage: %s play DIR | charge DIR | finish\n", argv[0]);
 	return 2;
 }

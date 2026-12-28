@@ -1,0 +1,10 @@
+[Unit]
+Description=Charging screen
+DefaultDependencies=no
+After=sysinit.target gts7xl-off-mark-clear.service
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/gts7xl/gts7xl-charge
