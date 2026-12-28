@@ -2323,3 +2323,6 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
   (gst-plugins-good): installed, preview works.
 - Never `pacman -S --dbpath` on a directory with a symlink to the real local database: the entries of the new packages went to the
   temporary directory (put back, `pacman -Dk` clean, backup /root/pacman-local.bak-20261228.tar.zst on the tablet).
+- **Installed: r38**, build/archive/boot-shim-r38-af1c0514.img (af1c05145314012c...). Cold boot: no failed unit, Bluetooth, charging, speakers,
+  Venus, GPU and the three cameras (30 fps) answer. First boot 21.6 s to the desktop: ldconfig and hwdb run once after a change of /usr.
+  Rollback: boot-shim-r37c-786c41ab.img (its modules are kept on the tablet), or Vol Up + Power.

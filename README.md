@@ -76,6 +76,9 @@ On the installed kernel:
 - Video out over USB-C (DisplayPort Alt Mode): a second screen in KDE through an HDMI
   adapter (both plug orientations), or a USB-C monitor that charges the tablet, with its
   USB touchscreen ([design](docs/usbc-dp-design.md)).
+- The three cameras (rear with its focus motor, ultrawide, front) through libcamera, with
+  [JeyKul](https://github.com/JeyKul/gts7xl-mainline)'s drivers and photo app. Colours are not tuned,
+  photos are at half the sensor's resolution, no flash.
 - Boot and shutdown animation, and a charging screen when the tablet is off.
 - KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).
 - Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
@@ -90,17 +93,15 @@ On the installed kernel:
 
 ## Partly
 
-- Rear camera: detected and powered, no picture yet.
 - Compass reads values; the light sensor is not found.
 
 ## Not yet
 
 - 9 V fast charging (USB Power Delivery). Video through a powered USB-C hub is untested.
-- Front and ultra-wide cameras.
 - 5G modem, fingerprint reader.
 
 Wi-Fi model (SM-T970)? See [JeyKul/gts7xl-mainline](https://github.com/JeyKul/gts7xl-mainline), an
-independent port that is further along (cameras, fingerprint, fast charging) and has ready-made
+independent port that is further along (fingerprint, auto-brightness, fast charging) and has ready-made
 images. It does not cover the 5G model; this repository does.
 - Sending the patches upstream.
 
