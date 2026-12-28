@@ -83,7 +83,7 @@ On the installed kernel:
   photos are at half the sensor's resolution, no flash.
 - Boot and shutdown animation, and a charging screen when the tablet is off.
 - KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).
-- Audio: the four speakers (software EQ; amplifier gain kept low because Samsung's speaker
+- Audio: the four speakers (clean up to full scale since kernel r40, software EQ; amplifier gain kept low because Samsung's speaker
   protection is only experimental, see `tools/son-dsp.sh`) and the microphones.
 - Battery and charging (MAX77705): 80 % cap, up to 2.1 A on a wall charger (within Samsung's limits), power-off when the
   battery is critical.
