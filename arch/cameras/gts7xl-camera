@@ -1,31 +1,67 @@
 #!/usr/bin/python3
-# Cameras: libcamera preview, contrast autofocus through the focus motor, PNG photos from raw (gts7xl-still).
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 JeyKul (first version: preview, autofocus, start exposure, photos from raw)
+# Copyright (c) 2026 tarpediem (touch interface, video, rotation, self-timer)
+"""Camera for the Galaxy Tab S7+: photos from the raw frames (gts7xl-still) and H.264 video
+with the hardware encoder. Keys: space = shutter, V = photo/video, C = next camera, F11."""
 import fcntl, glob, os, struct, subprocess, sys, time
 
 os.environ.setdefault("LIBCAMERA_SOFTISP_MODE", "cpu")
 
 import gi
-gi.require_version("Gtk", "4.0")
-gi.require_version("Gst", "1.0")
+gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import GdkPixbuf, GLib, Gst, Gtk
+gi.require_version("Gst", "1.0")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gst, Gtk
 
-# Name, libcamera id, photo size, preview size, has a focus motor
+# Sizes: the software ISP crops, so each one is the widest that a binned sensor mode covers.
+# Gamma: the front camera meters the whole picture, a lamp behind makes the face dark.
 CAMERAS = [
-    ("Rear", "/base/soc@0/cci@ac4f000/i2c-bus@0/camera@2d", (4120, 3096), (1000, 756), True),
-    ("Ultrawide", "/base/soc@0/cci@ac50000/i2c-bus@0/camera@10", (2568, 1932), (1288, 972), False),
-    ("Front", "/base/soc@0/cci@ac4f000/i2c-bus@1/camera@2d", (3256, 2448), (792, 600), False),
+    dict(name="Rear", id="/base/soc@0/cci@ac4f000/i2c-bus@0/camera@2d",
+         photo=(1000, 756), video=(1000, 562), focus=True, gamma=2.2, contrast=1.0),
+    dict(name="Ultrawide", id="/base/soc@0/cci@ac50000/i2c-bus@0/camera@10",
+         photo=(1288, 972), video=(1280, 720), focus=False, gamma=2.2, contrast=1.0),
+    dict(name="Front", id="/base/soc@0/cci@ac4f000/i2c-bus@1/camera@2d",
+         photo=(1280, 960), video=(1600, 900), focus=False, gamma=2.8, contrast=1.15),
 ]
 FOCUS_MAX = 1023
 VIDIOC_S_CTRL = 0xc008561c
-V4L2_CID_FOCUS_ABSOLUTE = 0x009a090a
 VIDIOC_G_CTRL = 0xc008561b
 VIDIOC_QUERYCTRL = 0xc0445624
+V4L2_CID_FOCUS_ABSOLUTE = 0x009a090a
 V4L2_CID_EXPOSURE = 0x00980911
 V4L2_CID_ANALOGUE_GAIN = 0x009e0903
 STATE_DIR = os.path.expanduser("~/.cache/gts7xl-camera")
 TORCH = "/sys/class/leds/white:flash/brightness"
 SETTLE_MS = 170
+BITRATE = 10_000_000
+
+CSS = """
+window.cam { background: #000; }
+.cam .bar { background: rgba(0,0,0,.55); padding: 18px; }
+.cam .bar button, .cam .top button { min-width: 52px; min-height: 52px; border-radius: 99px;
+  border: none; background: rgba(255,255,255,.14); color: #fff; box-shadow: none; padding: 0; }
+.cam .bar button:active, .cam .top button:active { background: rgba(255,255,255,.35); }
+.cam .top { padding: 16px; }
+.cam .top button.on { background: #f5c542; color: #000; }
+.cam button.shutter { min-width: 84px; min-height: 84px; background: #fff;
+  border: 6px solid rgba(0,0,0,.85); outline: 4px solid #fff; outline-offset: 0; }
+.cam button.shutter:active { background: #bbb; }
+.cam button.shutter.video { background: #e5293e; }
+.cam button.shutter.rec { background: #e5293e; min-width: 40px; min-height: 40px; border-width: 28px; border-color: #000; }
+.cam button.mode { min-height: 40px; font-weight: bold; font-size: 13px; padding: 0 12px;
+  background: none; color: rgba(255,255,255,.65); }
+.cam button.mode.on { background: rgba(255,255,255,.2); color: #f5c542; }
+.cam button.last { min-width: 60px; min-height: 60px; }
+.cam button.last image { border-radius: 99px; }
+.cam .pill { background: rgba(0,0,0,.6); color: #fff; border-radius: 99px; padding: 8px 18px;
+  margin: 18px; font-weight: bold; }
+.cam .pill.rec { background: #e5293e; font-feature-settings: "tnum"; }
+.cam .count { color: #fff; font-size: 160px; font-weight: bold; text-shadow: 0 0 24px #000; }
+.cam .ring { border: 2px solid #f5c542; border-radius: 99px; }
+.cam .flash { background: #fff; }
+"""
 
 
 def screen_rotation():
@@ -35,6 +71,23 @@ def screen_rotation():
             return int(f.read()) & 3
     except (KeyError, OSError, ValueError):
         return 0
+
+
+def icon(name):
+    """Adwaita's symbolic icons, whatever the icon theme of the desktop"""
+    found = glob.glob(f"/usr/share/icons/Adwaita/symbolic/*/{name}.svg")
+    image = Gtk.Image(pixel_size=26)
+    if found:
+        image.set_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(found[0])))
+    else:
+        image.set_from_icon_name(name)
+    return image
+
+
+def folder(kind, fallback):
+    path = GLib.get_user_special_dir(kind) or os.path.expanduser(fallback)
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 class Exposure:
@@ -108,152 +161,406 @@ class Focus:
             fcntl.ioctl(self.fd, VIDIOC_S_CTRL, struct.pack("<Ii", V4L2_CID_FOCUS_ABSOLUTE, pos))
 
 
+class Recorder:
+    """Second pipeline fed with the preview's frames, so starting and stopping never
+    disturbs the preview. Frames get their time on arrival, on the clock of the sound."""
+
+    def __init__(self, caps, path, done):
+        self.path, self.done, self.ending = path, done, False
+        self.start = time.monotonic()
+        self.pipe = Gst.parse_launch(
+            "appsrc name=video is-live=true do-timestamp=true format=time max-buffers=8 "
+            "leaky-type=downstream ! videorate ! videoconvert n-threads=3 ! "
+            "video/x-raw,format=NV12,framerate=30/1 ! "
+            f'v4l2h264enc extra-controls="controls,video_bitrate={BITRATE}" ! '
+            "video/x-h264,level=(string)4 ! h264parse ! queue max-size-time=3000000000 "
+            "max-size-buffers=0 max-size-bytes=0 ! mp4mux name=mux ! filesink name=file "
+            "pulsesrc ! queue max-size-time=3000000000 max-size-buffers=0 max-size-bytes=0 ! "
+            "audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! "
+            "avenc_aac bitrate=160000 ! aacparse ! mux.")
+        self.pipe.get_by_name("file").set_property("location", path)
+        self.src = self.pipe.get_by_name("video")
+        self.src.set_property("caps", caps)
+        bus = self.pipe.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message::eos", lambda *_: self.finish(None))
+        bus.connect("message::error", lambda _b, m: self.finish(m.parse_error()[0].message))
+        self.pipe.set_state(Gst.State.PLAYING)
+
+    def push(self, sample):
+        if self.ending:
+            return
+        buf = sample.get_buffer().copy()
+        buf.pts = buf.dts = Gst.CLOCK_TIME_NONE
+        self.src.emit("push-buffer", buf)
+
+    def stop(self):
+        if not self.ending:
+            self.ending = True
+            self.pipe.send_event(Gst.Event.new_eos())
+            GLib.timeout_add_seconds(6, lambda: self.finish("the file was not closed in time"))
+
+    def finish(self, error):
+        if self.pipe:
+            self.ending = True
+            self.pipe.get_bus().remove_signal_watch()
+            self.pipe.set_state(Gst.State.NULL)
+            self.pipe = None
+            self.done(self.path, error)
+        return False
+
+
 class Camera(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="org.gts7xl.Camera")
         self.focus = Focus()
-        self.pipeline = None
-        self.sweep = None
+        self.pipeline = self.sweep = self.recorder = self.win = None
         self.spot = (0.5, 0.5)
         self.best = (0, 500)
         self.position = 500
-        self.busy = False
-        self.camera = 0
+        self.busy = self.video = self.wide = self.pending = False
+        self.camera = self.timer = self.counting = self.toast_id = self.sweep_id = 0
+        self.last = self.sample = None
+
+    # --- Interface ---------------------------------------------------------------------
+
+    def button(self, name, tip, action, *classes):
+        b = Gtk.Button(tooltip_text=tip, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER,
+                       focusable=False)
+        if name:
+            b.set_child(icon(name))
+        for c in classes:
+            b.add_css_class(c)
+        b.connect("clicked", lambda _b: action())
+        return b
 
     def do_activate(self):
+        if self.win:
+            self.win.present()
+            return
+        css = Gtk.CssProvider()
+        css.load_from_string(CSS)
+        display = Gdk.Display.get_default()
+        Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         self.win = Gtk.ApplicationWindow(application=self, title="Camera")
-        self.win.set_default_size(1100, 760)
-        overlay = Gtk.Overlay()
-        self.win.set_child(overlay)
-        self.picture = Gtk.Picture(hexpand=True, vexpand=True)
-        self.picture.set_content_fit(Gtk.ContentFit.CONTAIN)
+        self.win.add_css_class("cam")
+        self.win.set_default_size(1100, 700)
+        self.win.maximize()
+        self.box = Gtk.Box()
+        self.win.set_child(self.box)
+
+        overlay = Gtk.Overlay(hexpand=True, vexpand=True)
+        self.picture = Gtk.Picture(hexpand=True, vexpand=True, content_fit=Gtk.ContentFit.CONTAIN)
         overlay.set_child(self.picture)
         click = Gtk.GestureClick()
         click.connect("released", self.tapped)
         self.picture.add_controller(click)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.END,
-                      valign=Gtk.Align.CENTER, margin_end=16)
-        shoot = Gtk.Button(label="Photo")
-        shoot.connect("clicked", lambda _b: self.photo())
-        focus = Gtk.Button(label="Focus")
-        focus.connect("clicked", lambda _b: self.autofocus())
-        # Rear LED as a torch; stays on through a photo, so it doubles as the flash
-        self.light = light = Gtk.ToggleButton(label="Light")
-        light.connect("toggled", lambda b: self.torch(b.get_active()))
-        self.switch = Gtk.Button(label=CAMERAS[0][0])
-        self.switch.connect("clicked", lambda _b: self.next_camera())
-        box.append(shoot)
-        box.append(focus)
-        box.append(light)
-        box.append(self.switch)
-        overlay.add_overlay(box)
-        self.status = Gtk.Label(halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=16, margin_bottom=12)
-        overlay.add_overlay(self.status)
+        self.grid = Gtk.DrawingArea(can_target=False, visible=False)
+        self.grid.set_draw_func(self.draw_grid)
+        fixed = Gtk.Fixed(can_target=False)
+        self.ring = Gtk.Box(visible=False, width_request=84, height_request=84)
+        self.ring.add_css_class("ring")
+        fixed.put(self.ring, 0, 0)
+        self.fixed = fixed
+        self.flash = Gtk.Box(can_target=False, visible=False)
+        self.flash.add_css_class("flash")
+        self.count = Gtk.Label(can_target=False, visible=False)
+        self.count.add_css_class("count")
+        self.clock = Gtk.Label(halign=Gtk.Align.CENTER, valign=Gtk.Align.START, visible=False,
+                               can_target=False, css_classes=["pill", "rec"])
+        self.toast = Gtk.Label(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, visible=False,
+                               can_target=False, wrap=True, css_classes=["pill"])
+        top = Gtk.Box(spacing=12, halign=Gtk.Align.START, valign=Gtk.Align.START, css_classes=["top"])
+        self.timer_button = self.button("alarm-symbolic", "Self-timer", self.next_timer)
+        self.grid_button = self.button("view-grid-symbolic", "Grid", self.toggle_grid)
+        top.append(self.timer_button)
+        top.append(self.grid_button)
+        self.light = None
+        if os.path.exists(TORCH):
+            self.light = self.button("display-brightness-symbolic", "Light", self.toggle_light)
+            top.append(self.light)
+        for w in (self.grid, fixed, self.flash, self.count, self.clock, self.toast, top):
+            overlay.add_overlay(w)
+        self.top = top
+
+        self.bar = Gtk.CenterBox(css_classes=["bar"])
+        self.modes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.photo_mode = Gtk.Button(label="PHOTO", css_classes=["mode", "on"], focusable=False)
+        self.video_mode = Gtk.Button(label="VIDEO", css_classes=["mode"], focusable=False)
+        self.photo_mode.connect("clicked", lambda _b: self.set_mode(False))
+        self.video_mode.connect("clicked", lambda _b: self.set_mode(True))
+        self.modes.append(self.photo_mode)
+        self.modes.append(self.video_mode)
+        self.switch = self.button("view-refresh-symbolic", "Next camera (C)", self.next_camera)
+        self.name = Gtk.Label(label=CAMERAS[0]["name"], width_chars=9)
+        self.name.add_css_class("dim-label")
+        self.shutter = self.button(None, "Shutter (space)", self.press, "shutter")
+        self.last_button = self.button("image-x-generic-symbolic", "Last picture", self.open_last, "last")
+        self.last_button.set_sensitive(False)
+        self.first = Gtk.Box(spacing=14)
+        switch = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        switch.append(self.switch)
+        switch.append(self.name)
+        self.first.append(switch)
+        self.first.append(self.modes)
+        self.bar.set_start_widget(self.first)
+        self.bar.set_center_widget(self.shutter)
+        self.bar.set_end_widget(self.last_button)
+        self.box.append(overlay)
+        self.box.append(self.bar)
+        self.layout(True)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.key)
+        self.win.add_controller(keys)
         self.win.connect("close-request", self.closing)
         self.win.present()
         self.start_preview()
         GLib.timeout_add(1500, self.first_focus)
         GLib.timeout_add(250, self.follow_screen)
 
-    def follow_screen(self):
-        """Keep the preview upright: methods 0 to 3 of videoflip are clockwise quarter turns"""
-        if self.pipeline and not self.busy:
-            turn = self.pipeline.get_by_name("turn")
-            if int(turn.get_property("method")) != screen_rotation():
-                turn.set_property("method", screen_rotation())
+    def layout(self, wide):
+        """Controls on the right in landscape, at the bottom in portrait"""
+        self.wide = wide
+        h, v = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
+        self.box.set_orientation(h if wide else v)
+        self.bar.set_orientation(v if wide else h)
+        self.first.set_orientation(v if wide else h)
+
+    def draw_grid(self, _area, cr, width, height):
+        pw, ph = self.size()
+        scale = min(width / pw, height / ph)
+        w, h = pw * scale, ph * scale
+        x, y = (width - w) / 2, (height - h) / 2
+        cr.set_source_rgba(1, 1, 1, 0.45)
+        cr.set_line_width(1)
+        for i in (1, 2):
+            cr.move_to(x + w * i / 3, y); cr.line_to(x + w * i / 3, y + h)
+            cr.move_to(x, y + h * i / 3); cr.line_to(x + w, y + h * i / 3)
+        cr.stroke()
+
+    def say(self, text, seconds=3):
+        self.toast.set_text(text)
+        self.toast.set_visible(True)
+        self.toast_id += 1
+        mine = self.toast_id
+
+        def hide():
+            if mine == self.toast_id:
+                self.toast.set_visible(False)
+            return False
+        GLib.timeout_add(int(seconds * 1000), hide)
+
+    def key(self, _c, value, _code, _state):
+        actions = {Gdk.KEY_space: self.press, Gdk.KEY_Return: self.press, Gdk.KEY_c: self.next_camera,
+                   Gdk.KEY_v: lambda: self.set_mode(not self.video), Gdk.KEY_F11: self.fullscreen,
+                   Gdk.KEY_Escape: self.win.unfullscreen}
+        if value not in actions:
+            return False
+        actions[value]()
         return True
 
-    def first_focus(self):
-        self.autofocus()
-        return False
+    def fullscreen(self):
+        (self.win.unfullscreen if self.win.is_fullscreen() else self.win.fullscreen)()
+
+    def next_timer(self):
+        self.timer = {0: 3, 3: 10, 10: 0}[self.timer]
+        if self.timer:
+            self.timer_button.set_child(Gtk.Label(label=f"{self.timer} s"))
+            self.timer_button.add_css_class("on")
+        else:
+            self.timer_button.set_child(icon("alarm-symbolic"))
+            self.timer_button.remove_css_class("on")
+
+    def toggle_grid(self):
+        self.grid.set_visible(not self.grid.get_visible())
+        (self.grid_button.add_css_class if self.grid.get_visible() else self.grid_button.remove_css_class)("on")
+
+    def toggle_light(self):
+        self.torch(not self.light.has_css_class("on"))
+
+    def torch(self, on):
+        if not self.light:
+            return
+        try:
+            with open(TORCH, "w") as f:
+                f.write("255" if on else "0")
+            (self.light.add_css_class if on else self.light.remove_css_class)("on")
+        except OSError as e:
+            self.say(f"Light: {e.strerror}")
+
+    # --- Preview -----------------------------------------------------------------------
+
+    def size(self):
+        w, h = CAMERAS[self.camera]["video" if self.video else "photo"]
+        return (h, w) if self.turn & 1 else (w, h)
 
     def start_preview(self):
-        name, cid, _, (w, h), _ = CAMERAS[self.camera]
-        self.exposure = Exposure(name, cid)
+        cam = CAMERAS[self.camera]
+        w, h = cam["video" if self.video else "photo"]
+        self.turn = screen_rotation()
+        self.exposure = Exposure(cam["name"], cam["id"])
         self.exposure.restore()
-        flip = "videoflip method=horizontal-flip ! " if name == "Front" else ""
+        flip = "videoflip method=horizontal-flip ! " if cam["name"] == "Front" else ""
+        self.sample = None
         self.pipeline = Gst.parse_launch(
-            f"libcamerasrc name=src camera-name={cid} ! "
-            f"video/x-raw,width={w},height={h} ! videoconvert ! {flip}videoflip name=turn method={screen_rotation()} ! "
-            "video/x-raw,format=BGRA ! tee name=t "
+            f"libcamerasrc name=src camera-name={cam['id']} gamma={cam['gamma']} "
+            f"contrast={cam['contrast']} ! "
+            f"video/x-raw,width={w},height={h} ! videoconvert ! {flip}"
+            f"videoflip name=turn method={self.turn} ! video/x-raw,format=BGRA ! tee name=t "
             "t. ! queue leaky=downstream max-size-buffers=1 ! gtk4paintablesink name=view "
-            "t. ! queue leaky=downstream max-size-buffers=1 ! appsink name=meter drop=true max-buffers=1 sync=false")
+            "t. ! queue leaky=downstream max-size-buffers=2 ! appsink name=frames "
+            "emit-signals=true drop=true max-buffers=2 sync=false")
         self.picture.set_paintable(self.pipeline.get_by_name("view").get_property("paintable"))
-        self.meter = self.pipeline.get_by_name("meter")
-        self.pipeline.get_bus().add_signal_watch()
-        self.pipeline.get_bus().connect("message::error", self.gst_error)
+        self.pipeline.get_by_name("frames").connect("new-sample", self.frame)
+        bus = self.pipeline.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message::error", self.gst_error)
         self.pipeline.set_state(Gst.State.PLAYING)
+        self.grid.queue_draw()
 
-    def next_camera(self):
-        if self.busy or self.sweep is not None:
-            return
-        self.stop_preview()
-        self.camera = (self.camera + 1) % len(CAMERAS)
-        self.switch.set_label(CAMERAS[self.camera][0])
-        # The LED is on the back: no use for the front camera
-        front = CAMERAS[self.camera][0] == "Front"
-        if front:
-            self.light.set_active(False)
-        self.light.set_visible(not front)
-        self.status.set_text("")
-        self.start_preview()
-        GLib.timeout_add(1500, self.first_focus)
+    def frame(self, sink):
+        """Streaming thread: keep the newest frame, feed the recorder"""
+        sample = sink.emit("pull-sample")
+        if sample:
+            self.sample = sample
+            recorder = self.recorder
+            if recorder:
+                recorder.push(sample)
+        return Gst.FlowReturn.OK
 
-    def stop_preview(self):
+    def stop_preview(self, freeze=False):
         if self.pipeline:
+            still = self.texture() if freeze else None
             self.exposure.save()
             self.pipeline.get_bus().remove_signal_watch()
             self.pipeline.set_state(Gst.State.NULL)
             self.pipeline = None
+            self.picture.set_paintable(still)
+
+    def pixels(self):
+        """Newest frame: bytes, width, height, stride"""
+        if not self.sample:
+            return None
+        caps = self.sample.get_caps().get_structure(0)
+        w, h = caps.get_value("width"), caps.get_value("height")
+        buf = self.sample.get_buffer()
+        data = buf.extract_dup(0, buf.get_size())
+        return data, w, h, len(data) // h
+
+    def texture(self):
+        p = self.pixels()
+        return p and Gdk.MemoryTexture.new(p[1], p[2], Gdk.MemoryFormat.B8G8R8X8, GLib.Bytes.new(p[0]), p[3])
+
+    def follow_screen(self):
+        """Keep the preview upright: methods 0 to 3 of videoflip are clockwise quarter turns.
+        A video keeps the direction it started with."""
+        width, height = self.win.get_width(), self.win.get_height()
+        if width and height and (width > height) != self.wide:
+            self.layout(width > height)
+        turn = screen_rotation()
+        if self.pipeline and not self.busy and not self.recorder and turn != self.turn:
+            self.turn = turn
+            self.pipeline.get_by_name("turn").set_property("method", turn)
+            self.grid.queue_draw()
+        if self.recorder:
+            s = int(time.monotonic() - self.recorder.start)
+            self.clock.set_text(f"● {s // 60:02d}:{s % 60:02d}")
+        return True
+
+    def restart(self):
+        self.end_sweep()
+        self.stop_preview()
+        self.start_preview()
+        GLib.timeout_add(1500, self.first_focus)
+
+    def idle(self):
+        return not (self.busy or self.recorder or self.counting)
+
+    def next_camera(self):
+        if not self.idle():
+            return
+        self.stop_preview()
+        self.camera = (self.camera + 1) % len(CAMERAS)
+        self.name.set_text(CAMERAS[self.camera]["name"])
+        if self.light:
+            front = CAMERAS[self.camera]["name"] == "Front"
+            if front:
+                self.torch(False)
+            self.light.set_visible(not front)
+        self.restart()
+
+    def set_mode(self, video):
+        if video == self.video or not self.idle():
+            return
+        self.video = video
+        for b, on in ((self.photo_mode, not video), (self.video_mode, video), (self.shutter, None)):
+            if on is None:
+                (b.add_css_class if video else b.remove_css_class)("video")
+            else:
+                (b.add_css_class if on else b.remove_css_class)("on")
+        self.restart()
 
     def gst_error(self, _bus, msg):
         err, _dbg = msg.parse_error()
-        self.status.set_text(f"Camera error: {err.message}")
         print(err.message, file=sys.stderr, flush=True)
+        self.say("Camera not available. Is another application using it? Touch C or the camera "
+                 "button to try again.", 8)
+
+    # --- Focus -------------------------------------------------------------------------
+
+    def first_focus(self):
+        self.spot = (0.5, 0.5)
+        self.autofocus()
+        return False
 
     def sharpness(self):
-        sample = self.meter.emit("try-pull-sample", 200 * Gst.MSECOND)
-        if not sample:
+        p = self.pixels()
+        if not p:
             return None
-        caps = sample.get_caps().get_structure(0)
-        w, h = caps.get_value("width"), caps.get_value("height")
-        buf = sample.get_buffer()
-        ok, info = buf.map(Gst.MapFlags.READ)
-        if not ok:
-            return None
-        stride = len(info.data) // h
+        data, w, h, stride = p
         cx, cy = int(self.spot[0] * w), int(self.spot[1] * h)
         total = 0
         for y in range(max(0, cy - 60), min(h, cy + 60), 6):
-            row = info.data[y * stride + max(0, cx - 80) * 4 + 1:y * stride + min(w, cx + 80) * 4 + 1:4]
+            row = data[y * stride + max(0, cx - 80) * 4 + 1:y * stride + min(w, cx + 80) * 4 + 1:4]
             total += sum(abs(row[i] - row[i + 2]) for i in range(len(row) - 2))
-        buf.unmap(info)
         return total
 
-    def tapped(self, gesture, _n, x, y):
+    def tapped(self, _gesture, _n, x, y):
         width, height = self.picture.get_width(), self.picture.get_height()
-        pw, ph = CAMERAS[self.camera][3]
-        if screen_rotation() & 1:
-            pw, ph = ph, pw
+        pw, ph = self.size()
         scale = min(width / pw, height / ph)
         fx = (x - (width - pw * scale) / 2) / (pw * scale)
         fy = (y - (height - ph * scale) / 2) / (ph * scale)
+        if not (0 <= fx <= 1 and 0 <= fy <= 1):
+            return
         self.spot = (min(0.95, max(0.05, fx)), min(0.95, max(0.05, fy)))
-        self.autofocus()
+        if self.autofocus():
+            self.fixed.move(self.ring, x - 42, y - 42)
+            self.ring.set_visible(True)
 
     def autofocus(self):
         if self.busy or self.sweep is not None or not self.pipeline or self.focus.fd is None:
-            return
-        if not CAMERAS[self.camera][4]:
-            return
-        self.status.set_text("Focusing")
+            return False
+        if not CAMERAS[self.camera]["focus"]:
+            return False
         self.best = (0, self.position)
         self.fine = False
         self.sweep = list(range(0, FOCUS_MAX + 1, 80))
-        self.step_sweep(True)
+        self.sweep_id += 1
+        self.step_sweep(self.sweep_id, True)
+        return True
 
-    def step_sweep(self, first=False):
+    def end_sweep(self):
+        self.sweep = None
+        self.sweep_id += 1
+        self.pending = False
+        self.ring.set_visible(False)
+
+    def step_sweep(self, mine, first=False):
+        if mine != self.sweep_id:       # another camera or mode since
+            return False
         if not first:
             value = self.sharpness()
             if value is not None and value > self.best[0]:
@@ -264,35 +571,77 @@ class Camera(Gtk.Application):
                 c = self.best[1]
                 self.sweep = [p for p in range(c - 60, c + 61, 20) if 0 <= p <= FOCUS_MAX]
             else:
-                self.sweep = None
+                shoot = self.pending
                 self.position = self.best[1]
                 self.focus.set(self.position)
-                self.status.set_text(f"Focus {self.position}")
+                self.end_sweep()
+                if shoot:
+                    self.shoot()
                 return False
         self.current = self.sweep.pop(0)
         self.focus.set(self.current)
-        GLib.timeout_add(SETTLE_MS, self.step_sweep)
+        GLib.timeout_add(SETTLE_MS, self.step_sweep, mine)
         return False
+
+    # --- Pictures ----------------------------------------------------------------------
+
+    def press(self):
+        if self.recorder:
+            self.recorder.stop()
+        elif self.counting:
+            self.counting = 0
+            self.count.set_visible(False)
+        elif self.idle() and self.pipeline:
+            if self.timer:
+                self.counting = self.timer
+                self.tick(self.counting)
+            else:
+                self.shoot()
+
+    def tick(self, left):
+        if self.counting != left:       # cancelled
+            return False
+        if left == 0:
+            return False
+        self.count.set_text(str(left))
+        self.count.set_visible(True)
+
+        def later():
+            if self.counting != left:
+                return False
+            self.counting = left - 1
+            if self.counting:
+                self.tick(self.counting)
+            else:
+                self.count.set_visible(False)
+                self.shoot()
+            return False
+        GLib.timeout_add(1000, later)
+        return False
+
+    def shoot(self):
+        if self.sweep is not None and not self.video:
+            self.pending = True         # as soon as the picture is sharp
+            self.say("Focusing…", 4)
+            return
+        (self.record if self.video else self.photo)()
 
     def photo(self):
         # Photos come from the raw sensor frames through gts7xl-still: its own exposure,
         # 2x2 blocks to RGB (rear 2064x1548), PNG. The preview must be stopped first.
-        if self.busy or self.sweep is not None:
-            return
         self.busy = True
-        self.status.set_text("Taking photo")
-        self.stop_preview()
-        self.picture.set_paintable(None)
-        folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or os.path.expanduser("~/Pictures")
-        os.makedirs(folder, exist_ok=True)
-        self.turn = screen_rotation()
-        self.path = os.path.join(folder, time.strftime("IMG_%Y%m%d_%H%M%S.png"))
-        cmd = ["gts7xl-still", CAMERAS[self.camera][1], self.path]
-        if CAMERAS[self.camera][0] == "Front":
+        self.shot_turn = self.turn
+        self.flash.set_visible(True)
+        GLib.timeout_add(90, lambda: self.flash.set_visible(False))
+        self.stop_preview(freeze=True)
+        self.say("Hold still…", 10)
+        self.path = os.path.join(folder(GLib.UserDirectory.DIRECTORY_PICTURES, "~/Pictures"),
+                                 time.strftime("IMG_%Y%m%d_%H%M%S.png"))
+        cmd = ["gts7xl-still", CAMERAS[self.camera]["id"], self.path]
+        if CAMERAS[self.camera]["name"] == "Front":
             cmd.append("--mirror")
-        self.shot = subprocess.Popen(cmd,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        GLib.timeout_add(100, self.wait_photo)
+        self.shot = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        GLib.timeout_add(60, self.wait_photo)
 
     def wait_photo(self):
         if self.shot.poll() is None:
@@ -300,29 +649,80 @@ class Camera(Gtk.Application):
         err = self.shot.stderr.read()
         sys.stderr.write(err)
         ok = self.shot.returncode == 0 and os.path.exists(self.path)
-        if ok and self.turn:
-            # Rotation constants of GdkPixbuf are counter-clockwise degrees
-            photo = GdkPixbuf.Pixbuf.new_from_file(self.path)
-            photo.rotate_simple(360 - 90 * self.turn).savev(self.path, "png", [], [])
         self.shot = None
         self.busy = False
-        self.status.set_text(("Saved " + self.path) if ok else
-                             "Photo failed: " + (err.strip().splitlines() or ["?"])[-1])
         self.start_preview()
+        if ok:
+            photo = GdkPixbuf.Pixbuf.new_from_file(self.path)
+            if self.shot_turn:
+                # Rotation constants of GdkPixbuf are counter-clockwise degrees
+                photo = photo.rotate_simple(360 - 90 * self.shot_turn)
+                photo.savev(self.path, "png", [], [])
+            self.remember(self.path, Gdk.Texture.new_for_pixbuf(photo))
+            self.say("Saved in Pictures", 1.5)
+        else:
+            self.say("Photo failed: " + (err.strip().splitlines() or ["?"])[-1], 6)
         return False
 
-    def torch(self, on):
+    def record(self):
+        if not self.sample:
+            return
+        path = os.path.join(folder(GLib.UserDirectory.DIRECTORY_VIDEOS, "~/Videos"),
+                            time.strftime("VID_%Y%m%d_%H%M%S.mp4"))
+        self.cover = self.texture()
         try:
-            with open(TORCH, "w") as f:
-                f.write("255" if on else "0")
-        except OSError as e:
-            self.status.set_text(f"Light: {e.strerror}")
+            self.recorder = Recorder(self.sample.get_caps(), path, self.recorded)
+        except GLib.Error as e:
+            self.say(f"Recording failed: {e.message}", 6)
+            return
+        self.shutter.add_css_class("rec")
+        self.top.set_visible(False)
+        self.clock.set_text("● 00:00")
+        self.clock.set_visible(True)
+        self.awake = self.inhibit(self.win, Gtk.ApplicationInhibitFlags.IDLE |
+                                  Gtk.ApplicationInhibitFlags.SUSPEND, "Recording a video")
 
-    def closing(self, _win):
+    def recorded(self, path, error):
+        self.recorder = None
+        self.uninhibit(self.awake)
+        self.shutter.remove_css_class("rec")
+        self.top.set_visible(True)
+        self.clock.set_visible(False)
+        if error:
+            print("recording:", error, file=sys.stderr, flush=True)
+            self.say(f"Recording failed: {error}", 6)
+        else:
+            self.remember(path, self.cover)
+            self.say("Saved in Videos", 1.5)
+        if self.win.closing:
+            self.win.close()
+
+    def remember(self, path, texture):
+        self.last = path
+        pic = Gdk.pixbuf_get_from_texture(texture)
+        w, h = pic.get_width(), pic.get_height()
+        side = min(w, h)
+        pic = pic.new_subpixbuf((w - side) // 2, (h - side) // 2, side, side).scale_simple(
+            160, 160, GdkPixbuf.InterpType.BILINEAR)
+        thumb = Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(pic), pixel_size=60,
+                          overflow=Gtk.Overflow.HIDDEN)
+        self.last_button.set_child(thumb)
+        self.last_button.set_sensitive(True)
+
+    def open_last(self):
+        if self.last and not self.recorder:
+            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(self.last), None)
+
+    def closing(self, win):
+        if self.recorder:               # close the file properly first
+            win.closing = True
+            self.recorder.stop()
+            return True
         self.torch(False)
         self.stop_preview()
         return False
 
 
+Gtk.ApplicationWindow.closing = False
 Gst.init(None)
 sys.exit(Camera().run(None))

@@ -1,5 +1,5 @@
 diff --git i/spa/plugins/libcamera/libcamera-source.cpp w/spa/plugins/libcamera/libcamera-source.cpp
-index a9095d4..281f838 100644
+index a9095d4..67f3569 100644
 --- i/spa/plugins/libcamera/libcamera-source.cpp
 +++ w/spa/plugins/libcamera/libcamera-source.cpp
 @@ -12,7 +12,12 @@
@@ -75,7 +75,21 @@ index a9095d4..281f838 100644
  struct buffer {
  	uint32_t id;
  	uint32_t flags;
-@@ -581,6 +632,10 @@ next_fmt:
+@@ -247,6 +298,13 @@ int spa_libcamera_open(struct impl *impl)
+ 	const ControlInfoMap &controls = impl->camera->controls();
+ 	setup_initial_controls(controls, impl->initial_controls);
+ 
++	/* gts7xl: the front camera meters the whole picture, a lamp behind makes the face dark */
++	auto location = impl->camera->properties().get(properties::Location);
++	if (location && *location == properties::CameraLocationFront && controls.count(&libcamera::controls::Gamma)) {
++		impl->initial_controls.set(libcamera::controls::Gamma, 2.8f);
++		impl->initial_controls.set(libcamera::controls::Contrast, 1.15f);
++	}
++
+ 	impl->acquired = true;
+ 	return 0;
+ }
+@@ -581,6 +639,10 @@ next_fmt:
  		}
  		else {
  			frameSize = sizes[port->size_index - 1];
@@ -86,7 +100,7 @@ index a9095d4..281f838 100644
  		}
  	} else if (port->size_index < 1) {
  		sizeRange = formats.range(format);
-@@ -1087,6 +1142,12 @@ void handle_completed_request(struct impl *impl, libcamera::Request *request)
+@@ -1087,6 +1149,12 @@ void handle_completed_request(struct impl *impl, libcamera::Request *request)
  		impl->clock->next_nsec += (uint64_t) (target * SPA_NSEC_PER_SEC * corr);
  	}
  

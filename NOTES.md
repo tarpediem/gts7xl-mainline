@@ -2344,3 +2344,7 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
   modes cover (rear up to 960x640).
 - **Installed: r39**, build/archive/boot-shim-r39-032756a3.img. Rollback: boot-shim-r38b-e93790e9.img, modules r38 kept.
 - `cam -c N`: the numbers change from boot to boot, use the full id.
+- Camera app rewritten on JeyKul's: shutter, video (Venus H.264 + AAC sound in MP4: 1000x562 rear, 1280x720 ultrawide, 1600x900 front, 30 fps, about
+  1.5 cores), self-timer, grid, last picture, portrait layout. Frames go from an appsink to a second pipeline, so recording does not disturb the preview.
+- 1600x1200 out of the software ISP does not start (cause not looked for; 1600x900 does).
+- Front camera dark in calls: libcamera meters the whole picture. Gamma 2.8 and contrast 1.15 for it, in the app and in the PipeWire plugin.
