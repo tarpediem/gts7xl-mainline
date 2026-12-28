@@ -96,8 +96,12 @@ On the installed kernel:
 ## Not yet
 
 - 9 V fast charging (USB Power Delivery). Video through a powered USB-C hub is untested.
-- Front and ultra-wide cameras (no Linux driver for those sensors).
+- Front and ultra-wide cameras.
 - 5G modem, fingerprint reader.
+
+Wi-Fi model (SM-T970)? See [JeyKul/gts7xl-mainline](https://github.com/JeyKul/gts7xl-mainline), an
+independent port that is further along (cameras, fingerprint, fast charging) and has ready-made
+images. It does not cover the 5G model; this repository does.
 - Sending the patches upstream.
 
 ## Safety
