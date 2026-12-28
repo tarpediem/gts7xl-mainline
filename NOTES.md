@@ -2326,3 +2326,14 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
 - **Installed: r38**, build/archive/boot-shim-r38-af1c0514.img (af1c05145314012c...). Cold boot: no failed unit, Bluetooth, charging, speakers,
   Venus, GPU and the three cameras (30 fps) answer. First boot 21.6 s to the desktop: ldconfig and hwdb run once after a change of /usr.
   Rollback: boot-shim-r37c-786c41ab.img (its modules are kept on the tablet), or Vol Up + Power.
+
+## Cameras in other apps, through PipeWire (2026-12-28)
+
+- `pipewire-libcamera` + `arch/cameras/`: names of the cameras (WirePlumber) and LIBCAMERA_SOFTISP_MODE=cpu for the user units pipewire and
+  wireplumber. The three appear as Video/Source, front one by default. No v4l2loopback needed.
+- 1280x720 frames checked from all three with gst pipewiresrc in RGB and BGR; BGRx, RGBx, BGRA and RGBA fail to negotiate although listed.
+- Signal (flatpak, --enable-features=WebRtcPipeWireCamera, portal permission given): to be confirmed by the owner.
+- Signal shows the camera (owner), turned by a quarter: rotation in the DT was relative to portrait. Now 0 (linux, pmaports r39; installed as
+  `boot-shim-r38b-e93790e9.img`, same r38 kernel, new DTB, active at the next boot).
+- The transform of the picture follows the screen per frame (`arch/cameras/`): 0/90/180/270 checked on front and rear with simulated values,
+  also in the middle of a stream. The direction in the hand is for the owner to confirm.

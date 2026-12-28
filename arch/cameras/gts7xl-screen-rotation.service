@@ -1,0 +1,12 @@
+[Unit]
+Description=Tell the cameras how the screen is rotated
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/local/bin/gts7xl-screen-rotation
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
