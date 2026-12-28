@@ -2319,3 +2319,7 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
 - Not separated: which of the reversed lanes, the CAMNOC rate or the stock sensor table was the missing piece.
 - Not checked: autofocus sharpness, regressions of r38 on a cold boot. No torch: the flash LED is not in our tree.
 - kexec needs the memory ranges (`tools/kexec_dtb.py`) and an initramfs with the modules of the new release.
+- Owner: both rear cameras fine in the app. The front one failed there for lack of the GStreamer element `videoflip`
+  (gst-plugins-good): installed, preview works.
+- Never `pacman -S --dbpath` on a directory with a symlink to the real local database: the entries of the new packages went to the
+  temporary directory (put back, `pacman -Dk` clean, backup /root/pacman-local.bak-20261228.tar.zst on the tablet).
