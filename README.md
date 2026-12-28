@@ -24,7 +24,7 @@
   <a href="https://chezmoicamarche.info/rebutos/en/#film"><img src="docs/media/film.webp" alt="RebutOS, the film: the tablet rises from the junkyard, comes apart, and the phoenix leaves the screen" width="800"></a><br>
   <a href="https://chezmoicamarche.info/rebutos/en/#film"><strong>▶ Watch the film (50 s, with sound)</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://youtu.be/pmCFK53MdSQ">on YouTube (French titles)</a><br>
+  <a href="https://youtu.be/JS3u4KTcJzQ">on YouTube</a> (<a href="https://youtu.be/pmCFK53MdSQ">en français</a>)<br>
   <sub>3D written as code with Claude, music by ElevenLabs. Desktop screens are real captures; the tablet's insides are a reconstruction.</sub>
 </p>
 
