@@ -77,7 +77,8 @@ On the installed kernel:
   adapter (both plug orientations), or a USB-C monitor that charges the tablet, with its
   USB touchscreen ([design](docs/usbc-dp-design.md)).
 - The three cameras (rear with its focus motor, ultrawide, front) through libcamera, with
-  [JeyKul](https://github.com/JeyKul/gts7xl-mainline)'s drivers and photo app. Colours are not tuned,
+  [JeyKul](https://github.com/JeyKul/gts7xl-mainline)'s drivers and photo app, and in the
+  other applications through PipeWire (video calls in Signal). Colours are not tuned,
   photos are at half the sensor's resolution, no flash.
 - Boot and shutdown animation, and a charging screen when the tablet is off.
 - KDE Plasma desktop, Plasma Mobile session, power profiles (tuned-ppd).

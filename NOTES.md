@@ -2337,3 +2337,10 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
   `boot-shim-r38b-e93790e9.img`, same r38 kernel, new DTB, active at the next boot).
 - The transform of the picture follows the screen per frame (`arch/cameras/`): 0/90/180/270 checked on front and rear with simulated values,
   also in the middle of a stream. The direction in the hand is for the owner to confirm.
+- Rotation confirmed by the owner, screen turned included.
+- Face far too large in calls: the software ISP crops, it does not scale (1280x720 = 39 % of the width of the 3264x2448 mode). Front camera:
+  new 1632x1224 mode with 2x2 binning (s5k-tab, not a stock mode), 78 % in 720p. Rear: the same idea (2064x1548) gave stripes with
+  0x0114 = 0x0300 and no frame with 0x0301 and 0x0e4a = 0xa6; dropped. The PipeWire plugin now offers only sizes that the binned
+  modes cover (rear up to 960x640).
+- **Installed: r39**, build/archive/boot-shim-r39-032756a3.img. Rollback: boot-shim-r38b-e93790e9.img, modules r38 kept.
+- `cam -c N`: the numbers change from boot to boot, use the full id.

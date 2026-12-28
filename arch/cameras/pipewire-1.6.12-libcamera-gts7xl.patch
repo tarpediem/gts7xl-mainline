@@ -1,5 +1,5 @@
 diff --git i/spa/plugins/libcamera/libcamera-source.cpp w/spa/plugins/libcamera/libcamera-source.cpp
-index a9095d4..88c711e 100644
+index a9095d4..281f838 100644
 --- i/spa/plugins/libcamera/libcamera-source.cpp
 +++ w/spa/plugins/libcamera/libcamera-source.cpp
 @@ -12,7 +12,12 @@
@@ -23,7 +23,7 @@ index a9095d4..88c711e 100644
  #include <libcamera/framebuffer.h>
  #include <libcamera/framebuffer_allocator.h>
  
-@@ -55,6 +61,35 @@ namespace {
+@@ -55,6 +61,51 @@ namespace {
  
  #define BUFFER_FLAG_OUTSTANDING	(1<<0)
  
@@ -56,10 +56,37 @@ index a9095d4..88c711e 100644
 +	return SPA_META_TRANSFORMATION_None + turn;
 +}
 +
++/*
++ * gts7xl: the software ISP crops, it does not scale. Offer only the sizes that the binned
++ * sensor modes cover (a quarter of the width for the rear camera, half for the others),
++ * otherwise applications get the middle of the picture, far too large.
++ */
++bool is_cropped(const libcamera::Camera& camera, const Size& size)
++{
++	auto array = camera.properties().get(properties::PixelArraySize);
++	if (!array || !array->width)
++		return false;
++	/* The binned modes are a little smaller than the exact half or quarter */
++	unsigned int div = array->width > 4000 ? 4 : 2, margin = div == 4 ? 32 : 8;
++	return size.width > array->width / div - margin ||
++	       size.height > array->height / div - margin;
++}
++
  struct buffer {
  	uint32_t id;
  	uint32_t flags;
-@@ -1087,6 +1122,12 @@ void handle_completed_request(struct impl *impl, libcamera::Request *request)
+@@ -581,6 +632,10 @@ next_fmt:
+ 		}
+ 		else {
+ 			frameSize = sizes[port->size_index - 1];
++			if (is_cropped(*impl->camera, frameSize)) {
++				port->size_index++;
++				goto next_fmt;
++			}
+ 		}
+ 	} else if (port->size_index < 1) {
+ 		sizeRange = formats.range(format);
+@@ -1087,6 +1142,12 @@ void handle_completed_request(struct impl *impl, libcamera::Request *request)
  		impl->clock->next_nsec += (uint64_t) (target * SPA_NSEC_PER_SEC * corr);
  	}
  
