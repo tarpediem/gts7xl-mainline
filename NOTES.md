@@ -2309,3 +2309,13 @@ Independent port, MIT, kernel patches GPL-2.0: keep the authorship of every patc
 - **Fingerprint** (0114-0117 + `fingerprint/`): Samsung's own HAL and trusted app in a small Android root, legacy QSEECOM, a 40 MB region
   handed to TrustZone, HBM spot under the finger. Touching gpio20-23 from Linux resets the SoC. The largest piece by far.
 - **Fast charging** (0091, 0093, 0094, 0098, 0101, 0107): PCA9468 direct charger over PPS, about 17 W. Raises the USB-C voltage: approval first.
+
+## Cameras: all three give pictures (2026-12-28, r38, kexec only, not in BOOT)
+
+- linux `gts7xl-7.3.11-cameras` (JeyKul's patches, authors kept, on top of a revert of our two s5k3m5 commits + our
+  `sm8250-samsung-gts7xl-cameras.dtsi`), pmaports `cameras` (pkgrel 38, VIDEO_S5K_TAB=m, VIDEO_DW9807_VCM=m).
+- Chip ids read (48ab, 559b), libcamera 0.7.2 lists the three, 30 fps each at 1280x960, no CAMSS error in dmesg. Stills with his
+  gts7xl-still: 2064x1548, 1632x1224, 1288x966. Preview in his gts7xl-camera (GTK4, soft ISP on the CPU, about 1.5 cores).
+- Not separated: which of the reversed lanes, the CAMNOC rate or the stock sensor table was the missing piece.
+- Not checked: autofocus sharpness, regressions of r38 on a cold boot. No torch: the flash LED is not in our tree.
+- kexec needs the memory ranges (`tools/kexec_dtb.py`) and an initramfs with the modules of the new release.
