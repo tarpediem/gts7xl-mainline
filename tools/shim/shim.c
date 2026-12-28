@@ -13,8 +13,8 @@
  *             writes to (the Image header's image_size was not honoured)
  *   magenta - the embedded mainline DTB cannot be opened, or does not fit
  *   cyan    - the memory layout could not be copied
- * A green bar across the top of the screen means the shim is done and is
- * entering the kernel; what follows on screen comes from Linux.
+ * When all is well the screen turns black and stays black until the Linux
+ * display driver has started the panel again.
  *
  * Based on boot/shim of https://github.com/Iamtianyuyang/steamos-tabs7
  * (GPL-2.0-only), which boots mainline on the Tab S7 11" this way.
@@ -39,7 +39,18 @@
 #define RED		0xffff0000u
 #define MAGENTA		0xffff00ffu
 #define CYAN		0xff00ffffu
-#define GREEN		0xff00ff00u
+#define BLACK		0xff000000u
+
+/*
+ * SM8250 display registers. The panel is on DSI0 (INTF_1, ping-pong 0); offsets
+ * as in drivers/gpu/drm/msm/disp/dpu1 and drivers/clk/qcom/dispcc-sm8250.c.
+ */
+#define DISPCC_MDSS_GDSCR		0x0af03000UL
+#define GDSCR_PWR_ON			(1u << 31)
+#define MDP_BASE			0x0ae01000UL
+#define INTF_1_TEAR_AUTOREFRESH_CONFIG	(MDP_BASE + 0x6a800 + 0x2b4)
+#define PP_0_AUTOREFRESH_CONFIG		(MDP_BASE + 0x70000 + 0x030)
+#define AUTOREFRESH_ENABLE		(1u << 31)
 
 extern char _start[], __dtb_start[], __kernel_start[];
 
@@ -50,11 +61,13 @@ struct handoff {
 
 static void paint(uint32_t colour, unsigned long rows)
 {
-	volatile uint32_t *fb = (volatile uint32_t *)SHIM_FB_BASE;
+	volatile uint64_t *fb = (volatile uint64_t *)SHIM_FB_BASE;
+	uint64_t two = (uint64_t)colour << 32 | colour;
 	unsigned long i;
 
-	for (i = 0; i < SHIM_FB_WIDTH * rows; i++)
-		fb[i] = colour;
+	/* two pixels per write: the caches are off */
+	for (i = 0; i < SHIM_FB_WIDTH * rows / 2; i++)
+		fb[i] = two;
 	__asm__ volatile("dsb sy" ::: "memory");
 }
 
@@ -63,6 +76,52 @@ static void __attribute__((noreturn)) fail(uint32_t colour)
 	paint(colour, SHIM_FB_HEIGHT);
 	for (;;)
 		__asm__ volatile("wfe");
+}
+
+static uint32_t readl(unsigned long reg)
+{
+	return *(volatile uint32_t *)reg;
+}
+
+static void writel(unsigned long reg, uint32_t value)
+{
+	*(volatile uint32_t *)reg = value;
+	__asm__ volatile("dsb sy" ::: "memory");
+}
+
+static void wait_ms(unsigned long ms)
+{
+	uint64_t freq, start, now;
+
+	__asm__ volatile("mrs %0, cntfrq_el0" : "=r"(freq));
+	__asm__ volatile("isb; mrs %0, cntvct_el0" : "=r"(start));
+	do {
+		__asm__ volatile("isb; mrs %0, cntvct_el0" : "=r"(now));
+	} while (now - start < freq / 1000 * ms);
+}
+
+/*
+ * The ABL leaves the MDP sending the splash to the panel by itself, frame after
+ * frame. Linux reconfigures the SMMU, the clocks and the MDP under it, and the
+ * panel shows the broken frames as noise. Send one black frame, then stop: the
+ * panel keeps it in its own memory.
+ */
+static void blank_and_stop_splash(void)
+{
+	static const unsigned long regs[] = {
+		INTF_1_TEAR_AUTOREFRESH_CONFIG,
+		PP_0_AUTOREFRESH_CONFIG,
+	};
+	unsigned int i;
+
+	paint(BLACK, SHIM_FB_HEIGHT);
+	/* No display register can be read with the MDSS off. */
+	if (!(readl(DISPCC_MDSS_GDSCR) & GDSCR_PWR_ON))
+		return;
+	wait_ms(50);
+	for (i = 0; i < sizeof(regs) / sizeof(regs[0]); i++)
+		writel(regs[i], readl(regs[i]) & ~AUTOREFRESH_ENABLE);
+	wait_ms(20);	/* let the frame on the link finish */
 }
 
 static uint64_t align_up(uint64_t value, uint64_t align)
@@ -213,6 +272,6 @@ struct handoff shim_main(const void *bootloader_dtb)
 	if (fdt_pack(patched))
 		fail(CYAN);
 
-	paint(GREEN, 64);
+	blank_and_stop_splash();
 	return (struct handoff){ .kernel = kernel, .dtb = dtb };
 }

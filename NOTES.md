@@ -2240,3 +2240,23 @@ Sequence, port empty first: `tools/usbc-mailbox-step.sh e1`, `e2e3a` (FACTORY_TE
   - r34 7b8cf32368340a0adecd79cac250a0ca250cacbb27a865811bf2e40415c6bd0a build/archive/boot-shim-r34-7b8cf323.img
   - rollback: boot-shim-r31-5ec9f5f2.img, or Vol Up + Power
 - Bluetooth off at every login: KDE restored a saved "off". `launchState=enable` in bluedevilglobalrc (owner's config, and /etc/xdg in the KDE build script).
+
+## Linux 7.3.11 (r35 to r37), clean screen at boot (2026-12-28, owner present)
+
+- 60 of the 61 commits moved from v7.3.4 to v7.3.11 without a conflict (branch `gts7xl-7.3.11`). Our kexec kCFI patch is gone: bd37cca44
+  fixes it upstream. The ADSP remote heap node is deleted (now no-map upstream, 8 MiB for nothing here).
+- kexec tests: a hard reset around 6 s now and then, no panic. r35 2 of 11, **r34 1 of 3**: the method, not 7.3.11. The last r34 messages
+  are the ADSP firmware boot and the pen; cause not proven. 60-gts7xl-console.conf lowers printk, so console-ramoops stops at 5.5 s:
+  `cat /dev/kmsg > /dev/pmsg0` keeps the rest in pmsg-ramoops-0.
+- Noise on the screen, two causes, both checked on the owner's videos:
+  1. display on went out before the first frame (panel memory full of garbage): now 50 ms after enable (r37);
+  2. the ABL leaves the MDP in autorefresh and Linux reconfigures things under it: the shim paints the screen black, waits a frame and
+     clears the autorefresh bit (INTF_1 tear and ping-pong 0). No green bar any more; the failure colours stay. Simpledrm text is
+     no longer visible before msm takes over (about 3 s): use ramoops for early panics.
+- Console font 12x22. Cold boot 13.8 to 14.1 s to the desktop, as r34.
+- The ABL passes `androidboot.mode=charger` when a charger is plugged on a tablet that is off, and also on a reboot with the charger in:
+  Linux ignores it and boots. To handle with the charging screen.
+- r37 fc33b2ce28d1abe8f8d140f362180c6e0f90899b1aa6306b45efdc4da51cde07 build/archive/boot-shim-r37-fc33b2ce.img
+- r37 with the new shim, installed: a2768c52109ec7e58c7387478c1ba302358c879a85a8ce3da9e41ce480bcd663 build/archive/boot-shim-r37b-a2768c52.img
+- rollback: boot-shim-r34-7b8cf323.img (its modules are kept on the tablet), or Vol Up + Power
+- Not checked on r37: touch, pen and sound by hand, USB-C video, suspend.

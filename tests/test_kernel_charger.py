@@ -269,9 +269,11 @@ def test_usbc_source_setup_is_explicit_and_ordered():
     store = _fn(src, "usbc_source_mode_store", ret="static ssize_t ")
     assert "mode != 1 && mode != 3" in store
     assert "max77705_usbc_source_setup(chg, mode)" in store
-    # two callers (sysfs and the opt-in boot setup); three commands in the whole driver
+    # two callers (sysfs and the opt-in boot setup); four commands in the whole driver
+    # (the last two close the USB data switch, for a source and for a powered dock's host)
     assert src.count("max77705_usbc_source_setup(") == 3
-    assert src.count("max77705_usbc_cmd(chg,") == 3
+    assert src.count("max77705_usbc_cmd(chg,") == 4
+    assert src.count("max77705_usbc_cmd(chg, MAX77705_USBC_OP_CTRL1_W,") == 2
 
 
 @needs_linux
@@ -298,12 +300,14 @@ def test_usbc_data_switch_closed_on_source_attach():
 
 
 def test_video_sends_only_the_approved_mailbox_commands():
-    """GET_VDM_RESP reads; SET_VDM_REQ carries only Enter Mode and Configure (pin C), the bytes
+    """GET_VDM_RESP reads; SET_VDM_REQ carries only Discover Identity, Enter Mode and Configure
+    (pin C), the bytes
     checked by hand on the adapter (docs/usbc-dp-design.md, stage 2)."""
     dp = CHG.with_name("max77705_dp.c").read_text()
     assert dict(re.findall(r"#define MAX77705_DP_OP_(\w+)\s+(0x\w+)", dp)) == {
         "SET_VDM_REQ": "0x48", "GET_VDM_RESP": "0x4b"}
-    assert dp.count("max77705_usbc_xfer(") == 3
+    assert dp.count("max77705_usbc_xfer(") == 4
+    assert "{ 0x09, 0x01, 0x80, 0x00, 0xff };" in dp
     assert "{ 0x09, 0x04, 0x81, 0x01, 0xff };" in dp
     assert "0x0a, 0x11, 0x81, 0x01, 0xff, 0x06, 0x04, 0x00, 0x00," in dp
     assert "i2c_smbus_write" not in dp and "I2C_SMBUS_WRITE" not in dp

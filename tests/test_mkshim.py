@@ -119,15 +119,23 @@ def test_shim_carries_the_image_at_the_kernel_offset_and_the_dtb(shim):
 
 FB_BASE, FB_BYTES = 0x9c000000, 2800 * 1752 * 4
 RAM_BASE, RAM_SIZE = 0xa0000000, 0x10000000
+GDSCR = 0x0af03000                                  # MDSS power domain, bit 31: on
+AUTOREFRESH = (0x0ae6bab4, 0x0ae71030)              # INTF_1 tear, ping-pong 0; bit 31: on
 ABL_DTB_ADDR = 0xafd15000
 
-def emulate(shim, abl_dtb: bytes, load=0xa0080000, dtb_addr=ABL_DTB_ADDR, max_insn=40_000_000):
+def emulate(shim, abl_dtb: bytes, load=0xa0080000, dtb_addr=ABL_DTB_ADDR, max_insn=60_000_000, mdss_on=True):
     """Run the shim as the ABL would start it. Returns (uc, pc)."""
     uc_mod = pytest.importorskip("unicorn")
     from unicorn import arm64_const as c
     uc = uc_mod.Uc(uc_mod.UC_ARCH_ARM64, uc_mod.UC_MODE_ARM)
     uc.mem_map(RAM_BASE, RAM_SIZE)
     uc.mem_map(FB_BASE, 0x2400000)
+    uc.mem_map(GDSCR, 0x1000)
+    uc.mem_write(GDSCR, struct.pack("<I", 0x80222000 if mdss_on else 0x00222001))
+    if mdss_on:                                         # off: any access faults, as on the tablet
+        uc.mem_map(0x0ae01000, 0x8f000)
+        for reg in AUTOREFRESH:
+            uc.mem_write(reg, struct.pack("<I", 0x80000001))
     uc.mem_write(load, shim["blob"])
     uc.mem_write(dtb_addr, abl_dtb)
     uc.reg_write(c.UC_ARM64_REG_X0, dtb_addr)
@@ -170,7 +178,15 @@ def test_shim_enters_the_image_with_the_abl_boot_data(shim, tmp_path):
     assert fdtget(out, tmp_path, "/chosen", "linux,initrd-end", "x") == "0 afffe90f"
     assert fdtget(out, tmp_path, "/chosen", "kaslr-seed", "x") == "1234 5678"
     assert fdtget(out, tmp_path, "/memory@80000000", "reg", "x") == " ".join(f"{int(v, 16):x}" for v in MEMREG.split())
-    assert pixel(uc) == 0xff00ff00 and pixel(uc, 2800 * 64) == 0       # green bar, 64 rows only
+    assert pixel(uc) == 0xff000000 and pixel(uc, 2800 * 1752 - 1) == 0xff000000
+    for reg in AUTOREFRESH:                                            # only the enable bit is cleared
+        assert struct.unpack("<I", uc.mem_read(reg, 4))[0] == 1
+
+@needs_toolchain
+def test_shim_leaves_the_mdp_alone_when_the_mdss_is_off(shim, tmp_path):
+    abl = dtc(abl_dts(), tmp_path / "abl.dtb").read_bytes()
+    uc, pc = emulate(shim, abl, mdss_on=False)
+    assert pc == 0xa0200000
 
 @needs_toolchain
 def test_shim_moves_the_image_when_the_load_address_is_not_aligned(shim, tmp_path):
@@ -234,7 +250,8 @@ def test_shim_is_quick_with_a_vendor_sized_device_tree(shim, tmp_path):
     text = abl_dts().replace("chosen {", filler + "chosen {", 1)
     abl = dtc(text, tmp_path / "abl.dtb").read_bytes()
     assert len(abl) > 700_000
-    uc, pc = emulate(shim, abl, max_insn=30_000_000)
+    # MDSS off: the waits for the panel would count as instructions here
+    uc, pc = emulate(shim, abl, max_insn=30_000_000, mdss_on=False)
     assert pc == 0xa0200000
     from unicorn import arm64_const as c
     out = patched_dtb(uc, uc.reg_read(c.UC_ARM64_REG_X0))
