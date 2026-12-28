@@ -20,6 +20,12 @@
   <a href="https://chezmoicamarche.info/rebutos/">en français</a>
 </p>
 
+<p align="center">
+  <a href="https://chezmoicamarche.info/rebutos/en/#film"><img src="docs/media/film.webp" alt="RebutOS, the film: the tablet rises from the junkyard, comes apart, and the phoenix leaves the screen" width="800"></a><br>
+  <a href="https://chezmoicamarche.info/rebutos/en/#film"><strong>▶ Watch the film (50 s, with sound)</strong></a><br>
+  <sub>3D written as code with Claude, music by ElevenLabs. Desktop screens are real captures; the tablet's insides are a reconstruction.</sub>
+</p>
+
 Mainline Linux on the Samsung Galaxy Tab S7+ 5G (SM-T976B, Qualcomm SM8250, codename
 `gts7xl`): kernel 7.3.4, Arch Linux ARM with KDE Plasma (Plasma Mobile available).
 postmarketOS was used for the bring-up; Omarchy with GNOME came next (most photos below).
