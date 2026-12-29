@@ -140,6 +140,9 @@ flash.
 
 ## Credits
 
+[JeyKul/gts7xl-mainline](https://github.com/JeyKul/gts7xl-mainline): the drivers for the three
+cameras (authorship kept in the kernel commits) and the base of the camera app.
+
 The boot shim is based on boot/shim from
 [steamos-tabs7](https://github.com/Iamtianyuyang/steamos-tabs7) (GPL-2.0).
 
